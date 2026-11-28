@@ -1,2266 +1,1600 @@
-name: Build Awal PDF Reader APK
+name: Build Awal Launcher APK
+
 on:
   push:
-    branches: [ main, master ]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - name: Accept SDK licenses
-        run: |
-          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" > /dev/null || true
-          echo "sdk.dir=$SDK" > local.properties
-      - name: Create project files
-        run: |
-          mkdir -p app/src/main/java/com/awal/pdfreader app/src/main/res/drawable app/src/main/res/values gradle/wrapper
 
+      - name: Accept Android licenses
+        run: |
+          mkdir -p "$ANDROID_HOME/licenses"
+          echo "24333f8a63b6825ea9c5514f83c2829b004d1fee" >> "$ANDROID_HOME/licenses/android-sdk-license"
+          echo "d56f5187479451eabf01fb78af6dfcb131a6481e" >> "$ANDROID_HOME/licenses/android-sdk-license"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Create gradle files
+        run: |
+          mkdir -p gradle/wrapper app/src/main/java/com/awal/launcher app/src/main/res/values app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26
           cat > settings.gradle << 'EOF'
           pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
+            repositories {
+              google()
+              mavenCentral()
+              gradlePluginPortal()
+            }
           }
           dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories {
+              google()
+              mavenCentral()
+            }
           }
-          rootProject.name = 'AwalPdfReader'
+          rootProject.name = 'AwalLauncher'
           include ':app'
           EOF
-
           cat > build.gradle << 'EOF'
           plugins {
-              id 'com.android.application' version '8.2.2' apply false
+            id 'com.android.application' version '8.1.4' apply false
           }
           EOF
-
           cat > gradle.properties << 'EOF'
           org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
           android.useAndroidX=false
+          android.nonTransitiveRClass=true
           EOF
-
+          cat > app/build.gradle << 'EOF'
+          plugins {
+            id 'com.android.application'
+          }
+          android {
+            namespace 'com.awal.launcher'
+            compileSdk 34
+            defaultConfig {
+              applicationId 'com.awal.launcher'
+              minSdk 26
+              targetSdk 34
+              versionCode 1
+              versionName '1.0'
+            }
+            compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
+          }
+          tasks.withType(JavaCompile) {
+            options.encoding = 'UTF-8'
+          }
+          EOF
           cat > gradle/wrapper/gradle-wrapper.properties << 'EOF'
           distributionBase=GRADLE_USER_HOME
           distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.5-bin.zip
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.2-bin.zip
           zipStoreBase=GRADLE_USER_HOME
           zipStorePath=wrapper/dists
           EOF
 
-          cat > app/build.gradle << 'EOF'
-          plugins {
-              id 'com.android.application'
-          }
-          android {
-              namespace 'com.awal.pdfreader'
-              compileSdk 34
-              defaultConfig {
-                  applicationId 'com.awal.pdfreader'
-                  minSdk 21
-                  targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
-              }
-              buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
-              }
-              compileOptions {
-                  sourceCompatibility JavaVersion.VERSION_1_8
-                  targetCompatibility JavaVersion.VERSION_1_8
-              }
-              packaging {
-                  resources {
-                      excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE', 'META-INF/LICENSE.txt', 'META-INF/NOTICE', 'META-INF/NOTICE.txt']
-                  }
-              }
-          }
-          dependencies {
-              implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
-          }
-          tasks.withType(JavaCompile) {
-              options.encoding = 'UTF-8'
-          }
-          EOF
-
+      - name: Create manifest and resources
+        run: |
           cat > app/src/main/AndroidManifest.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
-              <application
-                  android:allowBackup="false"
-                  android:icon="@drawable/ic_launcher"
-                  android:label="Awal PDF Reader"
-                  android:largeHeap="true"
-                  android:theme="@style/AppTheme">
-                  <activity
-                      android:name=".MainActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-                  <activity
-                      android:name=".ReaderActivity"
-                      android:exported="true"
-                      android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize|uiMode">
-                      <intent-filter>
-                          <action android:name="android.intent.action.VIEW" />
-                          <category android:name="android.intent.category.DEFAULT" />
-                          <category android:name="android.intent.category.BROWSABLE" />
-                          <data android:scheme="content" />
-                          <data android:scheme="file" />
-                          <data android:mimeType="application/pdf" />
-                          <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
-                      </intent-filter>
-                      <intent-filter>
-                          <action android:name="android.intent.action.VIEW" />
-                          <category android:name="android.intent.category.DEFAULT" />
-                          <category android:name="android.intent.category.BROWSABLE" />
-                          <data android:scheme="content" />
-                          <data android:scheme="file" />
-                          <data android:host="*" />
-                          <data android:pathPattern=".*\\.pdf" />
-                          <data android:pathPattern=".*\\.PDF" />
-                          <data android:pathPattern=".*\\.docx" />
-                      </intent-filter>
-                  </activity>
-              </application>
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+            <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+            <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+            <queries>
+              <intent>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+              </intent>
+            </queries>
+            <application
+              android:label="Awal Launcher"
+              android:icon="@mipmap/ic_launcher"
+              android:roundIcon="@mipmap/ic_launcher"
+              android:theme="@style/AppTheme"
+              android:allowBackup="false"
+              android:supportsRtl="true">
+              <activity
+                android:name=".MainActivity"
+                android:exported="true"
+                android:launchMode="singleTask"
+                android:stateNotNeeded="true"
+                android:screenOrientation="portrait"
+                android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.HOME"/>
+                  <category android:name="android.intent.category.DEFAULT"/>
+                </intent-filter>
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+              <activity
+                android:name=".SettingsActivity"
+                android:exported="false"
+                android:screenOrientation="portrait"/>
+              <activity
+                android:name=".PinActivity"
+                android:exported="true"
+                android:theme="@android:style/Theme.Translucent.NoTitleBar">
+                <intent-filter>
+                  <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT"/>
+                  <category android:name="android.intent.category.DEFAULT"/>
+                </intent-filter>
+              </activity>
+            </application>
           </manifest>
           EOF
-
           cat > app/src/main/res/values/styles.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
-              <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
-                  <item name="android:windowBackground">@android:color/white</item>
-              </style>
+            <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+              <item name="android:windowBackground">@android:color/black</item>
+              <item name="android:statusBarColor">@android:color/transparent</item>
+              <item name="android:navigationBarColor">@android:color/transparent</item>
+            </style>
           </resources>
           EOF
-
-          cat > app/src/main/res/drawable/ic_launcher.xml << 'EOF'
+          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+            <background android:drawable="@drawable/ic_bg"/>
+            <foreground android:drawable="@drawable/ic_fg"/>
+          </adaptive-icon>
+          EOF
+          cat > app/src/main/res/drawable/ic_bg.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="96dp"
-              android:height="96dp"
-              android:viewportWidth="96"
-              android:viewportHeight="96">
-              <path
-                  android:fillColor="#1F6FEB"
-                  android:pathData="M48,48m-46,0a46,46 0 1,0 92,0a46,46 0 1,0 -92,0" />
-              <path
-                  android:fillColor="#FFFFFF"
-                  android:pathData="M30,18h26l14,14v46a4,4 0 0,1 -4,4h-32a4,4 0 0,1 -4,-4v-56a4,4 0 0,1 4,-4z" />
-              <path
-                  android:fillColor="#BBD3FA"
-                  android:pathData="M56,18v14h14z" />
-              <path
-                  android:fillColor="#00000000"
-                  android:strokeColor="#1F6FEB"
-                  android:strokeWidth="3"
-                  android:strokeLineCap="round"
-                  android:strokeLineJoin="round"
-                  android:pathData="M40,48L48,28L56,48M43,41L53,41" />
-              <path
-                  android:fillColor="#E53935"
-                  android:pathData="M30,60h40v12h-40z" />
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path android:fillColor="#FF4527A0" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#FF00B8D4" android:fillAlpha="0.55" android:pathData="M0,108L108,0L108,108Z"/>
+          </vector>
+          EOF
+          cat > app/src/main/res/drawable/ic_fg.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:fillColor="#00000000" android:pathData="M54,30A24,24 0 1,1 54,78A24,24 0 1,1 54,30Z"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M45,54a9,9 0 1,0 18,0a9,9 0 1,0 -18,0"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M73,54a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M61,74.78a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M37,74.78a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M25,54a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M37,33.22a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
+            <path android:fillColor="#FFFFFFFF" android:pathData="M61,33.22a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
           </vector>
           EOF
 
-          cat > app/src/main/java/com/awal/pdfreader/Store.java << 'EOF'
-          package com.awal.pdfreader;
+      - name: Create Item and Util
+        run: |
+          cat > app/src/main/java/com/awal/launcher/Item.java << 'EOF'
+          package com.awal.launcher;
 
-          import android.content.Context;
-          import org.json.JSONArray;
-          import org.json.JSONObject;
-          import java.io.ByteArrayOutputStream;
-          import java.io.File;
-          import java.io.FileInputStream;
-          import java.io.FileOutputStream;
-          import java.io.IOException;
-          import java.security.MessageDigest;
-          import java.util.ArrayList;
-          import java.util.Arrays;
+          import android.content.pm.ShortcutInfo;
+          import android.graphics.Bitmap;
 
-          public class Store {
-              public static class Stroke {
-                  public int page, color, n;
-                  public float w;
-                  public float[] p = new float[32];
-
-                  public void add(float x, float y) {
-                      if (n + 2 > p.length) p = Arrays.copyOf(p, p.length * 2);
-                      p[n++] = x;
-                      p[n++] = y;
-                  }
-              }
-
-              public static class Txt {
-                  public int page, color;
-                  public float x, y, size;
-                  public String t;
-              }
-
-              public static class Doc {
-                  public String key, name, uri;
-                  public int page, rot, mode, pages;
-                  public float frac, zoom = 1f, txn;
-                  public ArrayList<Integer> marks = new ArrayList<>();
-                  public ArrayList<Stroke> strokes = new ArrayList<>();
-                  public ArrayList<Txt> texts = new ArrayList<>();
-              }
-
-              public static class Entry {
-                  public String key, name, uri;
-                  public int page, pages;
-                  public long time;
-              }
-
-              static final int MAX = 100;
-
-              static File dir(Context c) {
-                  File d = new File(c.getFilesDir(), "docs");
-                  d.mkdirs();
-                  return d;
-              }
-
-              public static String hash(String s) {
-                  try {
-                      byte[] b = MessageDigest.getInstance("SHA-1").digest(s.getBytes("UTF-8"));
-                      StringBuilder sb = new StringBuilder();
-                      for (byte x : b) sb.append(String.format("%02x", x));
-                      return sb.toString();
-                  } catch (Exception e) {
-                      return Integer.toHexString(s.hashCode());
-                  }
-              }
-
-              static String read(File f) throws IOException {
-                  FileInputStream in = new FileInputStream(f);
-                  try {
-                      ByteArrayOutputStream o = new ByteArrayOutputStream();
-                      byte[] buf = new byte[8192];
-                      int r;
-                      while ((r = in.read(buf)) > 0) o.write(buf, 0, r);
-                      return o.toString("UTF-8");
-                  } finally {
-                      in.close();
-                  }
-              }
-
-              static void write(File f, String s) throws IOException {
-                  File t = new File(f.getPath() + ".tmp");
-                  FileOutputStream o = new FileOutputStream(t);
-                  try {
-                      o.write(s.getBytes("UTF-8"));
-                  } finally {
-                      o.close();
-                  }
-                  if (!t.renameTo(f)) {
-                      f.delete();
-                      t.renameTo(f);
-                  }
-              }
-
-              static JSONArray index(Context c) {
-                  try {
-                      File f = new File(dir(c), "index.json");
-                      if (f.exists()) return new JSONArray(read(f));
-                  } catch (Exception e) {
-                  }
-                  return new JSONArray();
-              }
-
-              public static ArrayList<Entry> list(Context c) {
-                  ArrayList<Entry> r = new ArrayList<>();
-                  JSONArray a = index(c);
-                  for (int i = 0; i < a.length(); i++) {
-                      JSONObject o = a.optJSONObject(i);
-                      if (o == null) continue;
-                      Entry e = new Entry();
-                      e.key = o.optString("k");
-                      e.name = o.optString("n");
-                      e.uri = o.optString("u");
-                      e.page = o.optInt("p");
-                      e.pages = o.optInt("c");
-                      e.time = o.optLong("t");
-                      r.add(e);
-                  }
-                  return r;
-              }
-
-              public static Doc load(Context c, String key, String name, String uri) {
-                  Doc d = new Doc();
-                  d.key = key;
-                  d.name = name;
-                  d.uri = uri;
-                  try {
-                      File f = new File(dir(c), key + ".json");
-                      if (!f.exists()) return d;
-                      JSONObject o = new JSONObject(read(f));
-                      d.page = o.optInt("page");
-                      d.rot = o.optInt("rot");
-                      d.mode = o.optInt("mode");
-                      d.pages = o.optInt("pages");
-                      d.frac = (float) o.optDouble("frac", 0);
-                      d.zoom = (float) o.optDouble("zoom", 1);
-                      d.txn = (float) o.optDouble("txn", 0);
-                      JSONArray m = o.optJSONArray("marks");
-                      if (m != null) for (int i = 0; i < m.length(); i++) d.marks.add(m.getInt(i));
-                      JSONArray s = o.optJSONArray("strokes");
-                      if (s != null) {
-                          for (int i = 0; i < s.length(); i++) {
-                              JSONObject so = s.getJSONObject(i);
-                              Stroke st = new Stroke();
-                              st.page = so.getInt("p");
-                              st.color = so.getInt("c");
-                              st.w = (float) so.getDouble("w");
-                              JSONArray pa = so.getJSONArray("d");
-                              for (int j = 0; j + 1 < pa.length(); j += 2) st.add((float) pa.getDouble(j), (float) pa.getDouble(j + 1));
-                              d.strokes.add(st);
-                          }
-                      }
-                      JSONArray ta = o.optJSONArray("texts");
-                      if (ta != null) {
-                          for (int i = 0; i < ta.length(); i++) {
-                              JSONObject to = ta.getJSONObject(i);
-                              Txt t = new Txt();
-                              t.page = to.getInt("p");
-                              t.color = to.getInt("c");
-                              t.x = (float) to.getDouble("x");
-                              t.y = (float) to.getDouble("y");
-                              t.size = (float) to.getDouble("s");
-                              t.t = to.getString("t");
-                              d.texts.add(t);
-                          }
-                      }
-                  } catch (Exception e) {
-                  }
-                  return d;
-              }
-
-              public static synchronized void save(Context c, Doc d) {
-                  try {
-                      JSONObject o = new JSONObject();
-                      o.put("page", d.page);
-                      o.put("rot", d.rot);
-                      o.put("mode", d.mode);
-                      o.put("pages", d.pages);
-                      o.put("frac", Float.isNaN(d.frac) ? 0 : d.frac);
-                      o.put("zoom", Float.isNaN(d.zoom) ? 1 : d.zoom);
-                      o.put("txn", Float.isNaN(d.txn) ? 0 : d.txn);
-                      JSONArray m = new JSONArray();
-                      for (int x : d.marks) m.put(x);
-                      o.put("marks", m);
-                      JSONArray s = new JSONArray();
-                      for (Stroke st : d.strokes) {
-                          JSONObject so = new JSONObject();
-                          so.put("p", st.page);
-                          so.put("c", st.color);
-                          so.put("w", st.w);
-                          JSONArray pa = new JSONArray();
-                          for (int i = 0; i < st.n; i++) pa.put(Math.round(st.p[i] * 10000f) / 10000.0);
-                          so.put("d", pa);
-                          s.put(so);
-                      }
-                      o.put("strokes", s);
-                      JSONArray ta = new JSONArray();
-                      for (Txt t : d.texts) {
-                          JSONObject to = new JSONObject();
-                          to.put("p", t.page);
-                          to.put("c", t.color);
-                          to.put("x", t.x);
-                          to.put("y", t.y);
-                          to.put("s", t.size);
-                          to.put("t", t.t);
-                          ta.put(to);
-                      }
-                      o.put("texts", ta);
-                      write(new File(dir(c), d.key + ".json"), o.toString());
-                      JSONArray a = index(c);
-                      JSONArray n = new JSONArray();
-                      JSONObject e = new JSONObject();
-                      e.put("k", d.key);
-                      e.put("n", d.name);
-                      e.put("u", d.uri == null ? "" : d.uri);
-                      e.put("p", d.page);
-                      e.put("c", d.pages);
-                      e.put("t", System.currentTimeMillis());
-                      n.put(e);
-                      for (int i = 0; i < a.length(); i++) {
-                          JSONObject x = a.optJSONObject(i);
-                          if (x != null && !d.key.equals(x.optString("k"))) n.put(x);
-                      }
-                      while (n.length() > MAX) {
-                          JSONObject x = n.getJSONObject(n.length() - 1);
-                          forget(c, x.optString("k"));
-                          n.remove(n.length() - 1);
-                      }
-                      write(new File(dir(c), "index.json"), n.toString());
-                  } catch (Exception e) {
-                  }
-              }
-
-              static void forget(Context c, String key) {
-                  new File(dir(c), key + ".json").delete();
-                  new File(new File(c.getCacheDir(), "pdfs"), key + ".pdf").delete();
-              }
-
-              public static synchronized void delete(Context c, String key) {
-                  try {
-                      JSONArray a = index(c);
-                      JSONArray n = new JSONArray();
-                      for (int i = 0; i < a.length(); i++) {
-                          JSONObject x = a.optJSONObject(i);
-                          if (x != null && !key.equals(x.optString("k"))) n.put(x);
-                      }
-                      forget(c, key);
-                      write(new File(dir(c), "index.json"), n.toString());
-                  } catch (Exception e) {
-                  }
-              }
+          public class Item {
+            public String key, pkg, cls, label, scId;
+            public Bitmap icon;
+            public ShortcutInfo sc;
+            public boolean shortcut, locked;
+            public float score = 1f, ang;
+            public int ring;
           }
           EOF
+          cat > app/src/main/java/com/awal/launcher/Util.java << 'EOF'
+          package com.awal.launcher;
 
-          cat > app/src/main/java/com/awal/pdfreader/DocConv.java << 'EOF'
-          package com.awal.pdfreader;
-
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.Paint;
-          import android.graphics.pdf.PdfDocument;
-          import android.text.Layout;
-          import android.text.StaticLayout;
-          import android.text.TextPaint;
-          import android.util.Xml;
-          import org.xmlpull.v1.XmlPullParser;
-          import java.io.BufferedInputStream;
-          import java.io.ByteArrayInputStream;
-          import java.io.ByteArrayOutputStream;
-          import java.io.File;
-          import java.io.FileInputStream;
-          import java.io.FileOutputStream;
-          import java.io.IOException;
-          import java.util.zip.ZipEntry;
-          import java.util.zip.ZipInputStream;
-
-          public class DocConv {
-              public static void toPdf(File src, File out) throws Exception {
-                  byte[] xml = null;
-                  ZipInputStream z = new ZipInputStream(new BufferedInputStream(new FileInputStream(src)));
-                  try {
-                      ZipEntry e;
-                      while ((e = z.getNextEntry()) != null) {
-                          if (e.getName().equals("word/document.xml")) {
-                              ByteArrayOutputStream bo = new ByteArrayOutputStream();
-                              byte[] b = new byte[8192];
-                              int r;
-                              while ((r = z.read(b)) > 0) bo.write(b, 0, r);
-                              xml = bo.toByteArray();
-                              break;
-                          }
-                      }
-                  } finally {
-                      z.close();
-                  }
-                  if (xml == null) throw new IOException("no document");
-                  StringBuilder sb = new StringBuilder();
-                  XmlPullParser p = Xml.newPullParser();
-                  p.setInput(new ByteArrayInputStream(xml), "UTF-8");
-                  boolean inT = false;
-                  int ev = p.getEventType();
-                  while (ev != XmlPullParser.END_DOCUMENT) {
-                      if (ev == XmlPullParser.START_TAG) {
-                          String nm = p.getName();
-                          if ("w:t".equals(nm)) inT = true;
-                          else if ("w:tab".equals(nm)) sb.append('\t');
-                          else if ("w:br".equals(nm) || "w:cr".equals(nm)) sb.append('\n');
-                      } else if (ev == XmlPullParser.TEXT) {
-                          if (inT) sb.append(p.getText());
-                      } else if (ev == XmlPullParser.END_TAG) {
-                          String nm = p.getName();
-                          if ("w:t".equals(nm)) inT = false;
-                          else if ("w:p".equals(nm)) sb.append('\n');
-                          else if ("w:tc".equals(nm)) sb.append('\t');
-                      }
-                      ev = p.next();
-                  }
-                  String text = sb.toString();
-                  if (text.trim().isEmpty()) text = " ";
-                  int pw = 595, ph = 842, mg = 40, tw = pw - 2 * mg, maxH = ph - 2 * mg;
-                  TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-                  tp.setTextSize(13);
-                  tp.setColor(Color.BLACK);
-                  StaticLayout sl = new StaticLayout(text, tp, tw, Layout.Alignment.ALIGN_NORMAL, 1.25f, 0f, false);
-                  PdfDocument doc = new PdfDocument();
-                  try {
-                      int lines = sl.getLineCount();
-                      int i = 0, pageNo = 1;
-                      do {
-                          int startTop = i < lines ? sl.getLineTop(i) : 0;
-                          int j = i;
-                          while (j < lines && sl.getLineBottom(j) - startTop <= maxH) j++;
-                          if (j == i && i < lines) j = i + 1;
-                          int endBottom = j > i ? sl.getLineBottom(j - 1) : 0;
-                          PdfDocument.PageInfo info = new PdfDocument.PageInfo.Builder(pw, ph, pageNo).create();
-                          PdfDocument.Page pg = doc.startPage(info);
-                          Canvas c = pg.getCanvas();
-                          if (j > i) {
-                              c.save();
-                              c.translate(mg, mg - startTop);
-                              c.clipRect(0, startTop, tw, endBottom);
-                              sl.draw(c);
-                              c.restore();
-                          }
-                          doc.finishPage(pg);
-                          i = j;
-                          pageNo++;
-                      } while (i < lines);
-                      FileOutputStream fo = new FileOutputStream(out);
-                      try {
-                          doc.writeTo(fo);
-                      } finally {
-                          fo.close();
-                      }
-                  } finally {
-                      doc.close();
-                  }
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/com/awal/pdfreader/PdfView.java << 'EOF'
-          package com.awal.pdfreader;
-
+          import android.app.Activity;
+          import android.app.AlertDialog;
           import android.content.Context;
+          import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.content.pm.LauncherApps;
+          import android.content.pm.PackageManager;
+          import android.content.pm.ResolveInfo;
+          import android.content.pm.ShortcutInfo;
           import android.graphics.Bitmap;
           import android.graphics.Canvas;
           import android.graphics.Color;
-          import android.graphics.ColorMatrix;
-          import android.graphics.ColorMatrixColorFilter;
-          import android.graphics.Matrix;
-          import android.graphics.Paint;
-          import android.graphics.Path;
-          import android.graphics.RectF;
-          import android.graphics.pdf.PdfRenderer;
-          import android.os.ParcelFileDescriptor;
-          import android.util.LruCache;
-          import android.view.GestureDetector;
-          import android.view.MotionEvent;
-          import android.view.ScaleGestureDetector;
+          import android.graphics.drawable.Drawable;
+          import android.graphics.drawable.GradientDrawable;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.os.Process;
+          import android.text.InputFilter;
+          import android.text.InputType;
+          import android.view.Gravity;
           import android.view.View;
-          import android.widget.OverScroller;
-          import java.io.File;
+          import android.view.WindowManager;
+          import android.widget.EditText;
+          import android.widget.LinearLayout;
+          import android.widget.Toast;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.io.BufferedReader;
+          import java.io.InputStreamReader;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.net.URLEncoder;
+          import java.security.MessageDigest;
           import java.util.ArrayList;
+          import java.util.Calendar;
           import java.util.Collections;
-          import java.util.HashMap;
+          import java.util.Comparator;
           import java.util.HashSet;
-          import java.util.Iterator;
+          import java.util.List;
+          import java.util.Map;
           import java.util.Set;
+          import java.util.concurrent.ConcurrentHashMap;
 
-          public class PdfView extends View {
-              public interface Host {
-                  void onReady(int pages);
-                  void onFail(String m);
-                  void onPage(int p);
-                  void onTap();
-                  void onText(int page, float x, float y, Store.Txt hit);
-                  void onChanged();
-              }
+          public class Util {
+            public static final int[] PAL = {
+              0xFF6A11CB, 0xFF2575FC, 0xFFE53935, 0xFFFF6F00, 0xFF00897B, 0xFF43A047,
+              0xFFD81B60, 0xFF3949AB, 0xFF00ACC1, 0xFF8E24AA, 0xFFF4511E, 0xFF1E88E5,
+              0xFF689F38, 0xFFC2185B, 0xFF5E35B1, 0xFF039BE5, 0xFFFB8C00, 0xFF00796B,
+              0xFFAD1457, 0xFF283593, 0xFFEF5350, 0xFF26A69A, 0xFFAB47BC, 0xFF5C6BC0,
+              0xFFFFA726, 0xFF29B6F6, 0xFF9CCC65, 0xFFEC407A, 0xFF7E57C2, 0xFF26C6DA,
+              0xFFFF7043, 0xFF66BB6A, 0xFF3F51B5, 0xFFAFB42B, 0xFF0D47A1, 0xFFB71C1C
+            };
+            public static final ConcurrentHashMap<String, Bitmap> IC = new ConcurrentHashMap<String, Bitmap>();
 
-              public static final int VIEW = 0, PEN = 1, TEXT = 2, ERASE = 3;
-              public static final String[] MODES = {"সাধারণ", "ডার্ক", "সেপিয়া", "গ্রে", "সবুজ (চোখ আরাম)", "নাইট", "নীল"};
-              static final float MIN = 0.25f, MAX = 8f;
-              static final int[] BG = {0xFF6E7378, 0xFF0B0B0B, 0xFF6B5A44, 0xFF505050, 0xFF4F6B54, 0xFF000000, 0xFF566A82};
-              static final float[][] CM = {
-                  null,
-                  {-0.9f, 0, 0, 0, 229.5f, 0, -0.9f, 0, 0, 229.5f, 0, 0, -0.9f, 0, 229.5f, 0, 0, 0, 1, 0},
-                  {0.287f, 0.563f, 0.109f, 0, 0, 0.263f, 0.517f, 0.100f, 0, 0, 0.203f, 0.399f, 0.078f, 0, 0, 0, 0, 0, 1, 0},
-                  {0.299f, 0.587f, 0.114f, 0, 0, 0.299f, 0.587f, 0.114f, 0, 0, 0.299f, 0.587f, 0.114f, 0, 0, 0, 0, 0, 1, 0},
-                  {0.80f, 0, 0, 0, 0, 0, 0.93f, 0, 0, 0, 0, 0, 0.80f, 0, 0, 0, 0, 0, 1, 0},
-                  {-0.9f, 0, 0, 0, 229.5f, 0, -0.702f, 0, 0, 179f, 0, 0, -0.45f, 0, 114.75f, 0, 0, 0, 1, 0},
-                  {0.84f, 0, 0, 0, 0, 0, 0.91f, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}
-              };
-              static final float[] WIDTHS = {0.003f, 0.006f, 0.012f};
-              static final float[] TSIZES = {0.03f, 0.045f, 0.07f};
+            public interface CB { void done(boolean ok); }
 
-              static class Req {
-                  int type, page, tier, key, rot, w, h;
-                  float s, rl, rt, rr, rb, docW;
-              }
+            public static SharedPreferences sp(Context c) { return c.getSharedPreferences("awal", 0); }
+            public static float dp(Context c, float v) { return v * c.getResources().getDisplayMetrics().density; }
+            public static int dpi(Context c, float v) { return Math.round(dp(c, v)); }
+            public static void toast(Context c, String s) { Toast.makeText(c, s, Toast.LENGTH_SHORT).show(); }
 
-              static class Detail {
-                  Bitmap b;
-                  int rot;
-                  float s, rl, rt, rr, rb;
-              }
+            public static int wallIdx(Context c) {
+              SharedPreferences s = sp(c);
+              int n = PAL.length;
+              if (s.getInt("wmode", 0) == 1) return ((s.getInt("widx", 0) % n) + n) % n;
+              Calendar k = Calendar.getInstance();
+              int d = k.get(Calendar.YEAR) * 366 + k.get(Calendar.DAY_OF_YEAR) + s.getInt("woff", 0);
+              return d % n;
+            }
 
-              Host host;
-              Store.Doc doc;
-              PdfRenderer renderer;
-              ParcelFileDescriptor pfd;
-              Thread worker;
-              final Object lock = new Object();
-              ArrayList<Req> wanted = new ArrayList<>();
-              volatile boolean alive = true;
-              volatile int inflight = -1;
-              int[] pw, ph;
-              float[] top, hh;
-              int n, rot, theme, lastPage = -1, penColor = 0xFFE53935;
-              public int tool = VIEW;
-              boolean ready, restored, thumbDrag, busy;
-              float docW, docH, gap, dens, s = 1f, tx, ty, hx, hy, ox, oy;
-              float penWidth = WIDTHS[1], textSize = TSIZES[1];
-              long lastMove;
-              LruCache<Integer, Bitmap> cache;
-              final HashMap<Integer, Detail> details = new HashMap<>();
-              final Set<Integer> failed = Collections.synchronizedSet(new HashSet<Integer>());
-              final ArrayList<Object> history = new ArrayList<>();
-              OverScroller scroller;
-              GestureDetector gd;
-              ScaleGestureDetector sd;
-              Paint bmpPaint, pagePaint, ink, tp, thumbPaint, pillBg, pillText;
-              Path path = new Path();
-              RectF rect = new RectF(), rect2 = new RectF(), pr = new RectF();
-              Store.Stroke cur;
+            public static int wallStyle(Context c, int i) {
+              int st = sp(c).getInt("wstyle", 0);
+              return st == 0 ? i % 3 : st - 1;
+            }
 
-              public PdfView(Context c) {
-                  super(c);
-                  dens = c.getResources().getDisplayMetrics().density;
-                  gap = 10 * dens;
-                  int mem = (int) Math.max(24L << 20, Runtime.getRuntime().maxMemory() / 5);
-                  cache = new LruCache<Integer, Bitmap>(mem) {
-                      @Override
-                      protected int sizeOf(Integer k, Bitmap v) {
-                          return v.getByteCount();
-                      }
-                  };
-                  scroller = new OverScroller(c);
-                  gd = new GestureDetector(c, new GL());
-                  gd.setIsLongpressEnabled(false);
-                  sd = new ScaleGestureDetector(c, new SL());
-                  bmpPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
-                  pagePaint = new Paint();
-                  pagePaint.setColor(Color.WHITE);
-                  ink = new Paint(Paint.ANTI_ALIAS_FLAG);
-                  ink.setStyle(Paint.Style.STROKE);
-                  ink.setStrokeCap(Paint.Cap.ROUND);
-                  ink.setStrokeJoin(Paint.Join.ROUND);
-                  tp = new Paint(Paint.ANTI_ALIAS_FLAG);
-                  thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                  thumbPaint.setColor(0xCC3A7BEF);
-                  pillBg = new Paint(Paint.ANTI_ALIAS_FLAG);
-                  pillBg.setColor(0xCC202020);
-                  pillText = new Paint(Paint.ANTI_ALIAS_FLAG);
-                  pillText.setColor(Color.WHITE);
-                  pillText.setTextAlign(Paint.Align.CENTER);
-                  pillText.setTextSize(14 * dens);
-              }
+            public static GradientDrawable glass(Context c, float r) {
+              GradientDrawable g = new GradientDrawable();
+              g.setColor(Color.argb(Math.min(255, (int) (sp(c).getInt("glass", 28) * 2.55f)), 255, 255, 255));
+              g.setCornerRadius(dp(c, r));
+              g.setStroke(Math.max(1, dpi(c, 1)), Color.argb(120, 255, 255, 255));
+              return g;
+            }
 
-              public void open(final File f, Store.Doc d, Host h) {
-                  doc = d;
-                  host = h;
-                  rot = d.rot & 3;
-                  theme = d.mode >= 0 && d.mode < BG.length ? d.mode : 0;
-                  applyTheme();
-                  worker = new Thread(new Runnable() {
-                      public void run() {
-                          loop(f);
-                      }
-                  });
-                  worker.start();
-              }
+            public static GradientDrawable dark(Context c, float r) {
+              GradientDrawable g = new GradientDrawable();
+              g.setColor(Color.argb(190, 20, 20, 40));
+              g.setCornerRadius(dp(c, r));
+              g.setStroke(Math.max(1, dpi(c, 1)), Color.argb(100, 255, 255, 255));
+              return g;
+            }
 
-              void fail(final String m) {
-                  post(new Runnable() {
-                      public void run() {
-                          if (alive && host != null) host.onFail(m);
-                      }
-                  });
-              }
+            public static Bitmap bmp(Drawable d) {
+              Bitmap b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
+              Canvas cv = new Canvas(b);
+              d.setBounds(0, 0, 128, 128);
+              d.draw(cv);
+              return b;
+            }
 
-              void loop(File f) {
-                  try {
-                      pfd = ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY);
-                      renderer = new PdfRenderer(pfd);
-                      final int cnt = renderer.getPageCount();
-                      if (cnt <= 0) {
-                          fail("ফাইল খোলা যায়নি");
-                          return;
-                      }
-                      final int[] w = new int[cnt], h = new int[cnt];
-                      for (int i = 0; i < cnt && alive; i++) {
-                          PdfRenderer.Page p = renderer.openPage(i);
-                          w[i] = Math.max(1, p.getWidth());
-                          h[i] = Math.max(1, p.getHeight());
-                          p.close();
-                      }
-                      if (!alive) return;
-                      post(new Runnable() {
-                          public void run() {
-                              if (!alive) return;
-                              pw = w;
-                              ph = h;
-                              n = cnt;
-                              top = new float[n];
-                              hh = new float[n];
-                              ready = true;
-                              settle();
-                              if (host != null) host.onReady(n);
-                              invalidate();
-                          }
-                      });
-                      while (true) {
-                          Req r;
-                          synchronized (lock) {
-                              while (alive && wanted.isEmpty()) lock.wait();
-                              if (!alive) break;
-                              r = wanted.remove(0);
-                              inflight = r.key;
-                          }
-                          try {
-                              render(r);
-                          } catch (OutOfMemoryError e) {
-                              cache.evictAll();
-                              failed.add(r.key);
-                          } catch (Throwable e) {
-                              failed.add(r.key);
-                          }
-                          inflight = -1;
-                          postInvalidate();
-                      }
-                  } catch (SecurityException e) {
-                      if (alive) fail("PASSWORD");
-                  } catch (Throwable e) {
-                      if (alive) fail("ফাইল খোলা যায়নি");
-                  } finally {
-                      try {
-                          if (renderer != null) renderer.close();
-                      } catch (Throwable t) {
-                      }
-                      try {
-                          if (pfd != null) pfd.close();
-                      } catch (Throwable t) {
-                      }
+            public static Set<String> set(Context c, String n) {
+              return new HashSet<String>(sp(c).getStringSet(n, new HashSet<String>()));
+            }
+
+            public static void toggle(Context c, String n, String k) {
+              Set<String> s = set(c, n);
+              if (!s.remove(k)) s.add(k);
+              sp(c).edit().putStringSet(n, s).apply();
+            }
+
+            public static String hash(String p) {
+              try {
+                MessageDigest m = MessageDigest.getInstance("SHA-256");
+                byte[] d = m.digest(("awal" + p).getBytes("UTF-8"));
+                StringBuilder sb = new StringBuilder();
+                for (byte b : d) sb.append(String.format("%02x", b));
+                return sb.toString();
+              } catch (Exception e) { return p; }
+            }
+
+            public static boolean hasPin(Context c) { return sp(c).getString("pin", "").length() > 0; }
+
+            static EditText pinField(Context c, String hint) {
+              EditText e = new EditText(c);
+              e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+              e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
+              e.setHint(hint);
+              e.setGravity(Gravity.CENTER);
+              return e;
+            }
+
+            static LinearLayout wrap(Context c, View... v) {
+              LinearLayout l = new LinearLayout(c);
+              l.setOrientation(LinearLayout.VERTICAL);
+              int p = dpi(c, 20);
+              l.setPadding(p, p / 2, p, 0);
+              for (View x : v) l.addView(x);
+              return l;
+            }
+
+            public static void pinDialog(final Activity a, final Runnable ok) {
+              long now = System.currentTimeMillis(), lu = sp(a).getLong("lockUntil", 0);
+              if (now < lu) { toast(a, "Locked. Try in " + ((lu - now) / 1000 + 1) + "s"); return; }
+              final EditText e = pinField(a, "PIN");
+              AlertDialog dg = new AlertDialog.Builder(a).setTitle("Enter PIN").setView(wrap(a, e))
+                .setPositiveButton("OK", (d, w) -> {
+                  SharedPreferences s = sp(a);
+                  if (hash(e.getText().toString()).equals(s.getString("pin", ""))) {
+                    s.edit().putInt("fails", 0).apply();
+                    ok.run();
+                  } else {
+                    int f = s.getInt("fails", 0) + 1;
+                    SharedPreferences.Editor ed = s.edit().putInt("fails", f);
+                    if (f >= 5) ed.putLong("lockUntil", System.currentTimeMillis() + 30000L * (f - 4));
+                    ed.apply();
+                    toast(a, "Wrong PIN");
                   }
-              }
+                }).setNegativeButton("Cancel", null).create();
+              dg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+              dg.show();
+            }
 
-              void render(Req r) throws Exception {
-                  PdfRenderer.Page pg = renderer.openPage(r.page);
-                  try {
-                      float pwp = pg.getWidth(), php = pg.getHeight();
-                      boolean odd = (r.rot & 1) == 1;
-                      float dw = odd ? php : pwp;
-                      Matrix m = new Matrix();
-                      m.postRotate(90 * r.rot);
-                      if (r.rot == 1) m.postTranslate(php, 0);
-                      else if (r.rot == 2) m.postTranslate(pwp, php);
-                      else if (r.rot == 3) m.postTranslate(0, pwp);
-                      Bitmap b = Bitmap.createBitmap(r.w, r.h, Bitmap.Config.ARGB_8888);
-                      b.eraseColor(Color.WHITE);
-                      if (r.type == 0) {
-                          float k = r.w / dw;
-                          m.postScale(k, k);
-                      } else {
-                          float k = r.docW * r.s / dw;
-                          m.postScale(k, k);
-                          m.postTranslate(-r.rl * r.s, -r.rt * r.s);
-                      }
-                      pg.render(b, null, m, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
-                      if (r.type == 0) {
-                          cache.put(r.key, b);
-                      } else {
-                          Detail d = new Detail();
-                          d.b = b;
-                          d.rot = r.rot;
-                          d.s = r.s;
-                          d.rl = r.rl;
-                          d.rt = r.rt;
-                          d.rr = r.rr;
-                          d.rb = r.rb;
-                          synchronized (details) {
-                              details.put(r.page, d);
-                          }
-                      }
-                  } finally {
-                      pg.close();
+            public static void setPin(final Activity a, final Runnable done) {
+              final EditText x = pinField(a, "New PIN (4-8 digits)");
+              final EditText y = pinField(a, "Repeat PIN");
+              new AlertDialog.Builder(a).setTitle("Set PIN").setView(wrap(a, x, y))
+                .setPositiveButton("Save", (d, w) -> {
+                  String p = x.getText().toString();
+                  if (p.length() < 4 || !p.equals(y.getText().toString())) { toast(a, "PIN too short or mismatch"); return; }
+                  sp(a).edit().putString("pin", hash(p)).putInt("fails", 0).apply();
+                  toast(a, "PIN saved");
+                  if (done != null) done.run();
+                }).setNegativeButton("Cancel", null).show();
+            }
+
+            static void bio(final Activity a, final Runnable ok) {
+              final boolean[] f = {false};
+              final Runnable fb = () -> { if (!f[0]) { f[0] = true; pinDialog(a, ok); } };
+              try {
+                android.hardware.biometrics.BiometricPrompt p = new android.hardware.biometrics.BiometricPrompt.Builder(a)
+                  .setTitle("Unlock")
+                  .setNegativeButton("Use PIN", a.getMainExecutor(), (d, w) -> fb.run())
+                  .build();
+                p.authenticate(new android.os.CancellationSignal(), a.getMainExecutor(), new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                  @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) {
+                    if (!f[0]) { f[0] = true; ok.run(); }
                   }
-              }
+                  @Override public void onAuthenticationError(int code, CharSequence m) { fb.run(); }
+                });
+              } catch (Throwable t) { fb.run(); }
+            }
 
-              public void destroy() {
-                  alive = false;
-                  synchronized (lock) {
-                      lock.notifyAll();
+            public static void auth(Activity a, Runnable ok) {
+              if (!hasPin(a)) { ok.run(); return; }
+              if (sp(a).getBoolean("bio", false) && android.os.Build.VERSION.SDK_INT >= 28) bio(a, ok);
+              else pinDialog(a, ok);
+            }
+
+            public static List<Item> apps(Context c, boolean icons) {
+              PackageManager pm = c.getPackageManager();
+              Intent i = new Intent(Intent.ACTION_MAIN, null);
+              i.addCategory(Intent.CATEGORY_LAUNCHER);
+              List<ResolveInfo> l = pm.queryIntentActivities(i, 0);
+              List<Item> out = new ArrayList<Item>();
+              HashSet<String> seen = new HashSet<String>();
+              for (ResolveInfo r : l) {
+                String p = r.activityInfo.packageName;
+                if (p.equals(c.getPackageName()) || !seen.add(p)) continue;
+                Item it = new Item();
+                it.pkg = p;
+                it.cls = r.activityInfo.name;
+                it.key = p;
+                it.label = String.valueOf(r.loadLabel(pm));
+                if (icons) {
+                  Bitmap b = IC.get(p);
+                  if (b == null) {
+                    try { b = bmp(r.loadIcon(pm)); IC.put(p, b); } catch (Throwable t) {}
                   }
-                  cache.evictAll();
+                  it.icon = b;
+                }
+                out.add(it);
               }
+              return out;
+            }
 
-              public void trim() {
-                  cache.evictAll();
-                  synchronized (details) {
-                      details.clear();
+            public static List<Item> shortcuts(Context c) {
+              List<Item> out = new ArrayList<Item>();
+              try {
+                LauncherApps la = (LauncherApps) c.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
+                q.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+                List<ShortcutInfo> l = la.getShortcuts(q, Process.myUserHandle());
+                if (l == null) return out;
+                PackageManager pm = c.getPackageManager();
+                for (ShortcutInfo s : l) {
+                  if (!s.isEnabled()) continue;
+                  Item it = new Item();
+                  it.shortcut = true;
+                  it.sc = s;
+                  it.pkg = s.getPackage();
+                  it.scId = s.getId();
+                  it.key = "sc:" + it.pkg + ":" + it.scId;
+                  CharSequence lb = s.getShortLabel();
+                  it.label = lb == null ? "" : lb.toString();
+                  Drawable d = la.getShortcutIconDrawable(s, 0);
+                  if (d == null) {
+                    try { d = pm.getApplicationIcon(it.pkg); } catch (Throwable t) {}
                   }
-                  invalidate();
-              }
+                  if (d != null) it.icon = bmp(d);
+                  out.add(it);
+                }
+              } catch (Throwable t) {}
+              return out;
+            }
 
-              void applyTheme() {
-                  float[] m = CM[theme];
-                  ColorMatrixColorFilter f = m == null ? null : new ColorMatrixColorFilter(new ColorMatrix(m));
-                  bmpPaint.setColorFilter(f);
-                  pagePaint.setColorFilter(f);
+            public static List<Item> all(Context c) {
+              SharedPreferences s = sp(c);
+              Set<String> hid = set(c, "hidden"), lk = set(c, "locked");
+              boolean grow = s.getBoolean("grow", true);
+              List<Item> out = new ArrayList<Item>();
+              for (Item it : apps(c, true)) if (!hid.contains(it.key)) out.add(it);
+              out.addAll(shortcuts(c));
+              long today = System.currentTimeMillis() / 86400000L;
+              SharedPreferences.Editor e = s.edit();
+              for (Item it : out) {
+                if (!s.contains("sc_" + it.key)) {
+                  e.putFloat("sc_" + it.key, 1f);
+                  e.putLong("lu_" + it.key, today);
+                }
+                it.score = grow ? Math.max(0.6f, Math.min(1.3f, s.getFloat("sc_" + it.key, 1f))) : 1f;
+                it.locked = lk.contains(it.key);
               }
+              e.apply();
+              Collections.sort(out, new Comparator<Item>() {
+                @Override public int compare(Item a, Item b) {
+                  int r = Float.compare(b.score, a.score);
+                  return r != 0 ? r : a.label.compareToIgnoreCase(b.label);
+                }
+              });
+              return out;
+            }
 
-              public void setTheme(int t) {
-                  theme = t;
-                  applyTheme();
-                  invalidate();
+            public static void bump(Context c, String key) {
+              SharedPreferences s = sp(c);
+              float v = Math.min(1.3f, s.getFloat("sc_" + key, 1f) + 0.06f);
+              s.edit().putFloat("sc_" + key, v).putLong("lu_" + key, System.currentTimeMillis() / 86400000L).apply();
+            }
+
+            public static void decay(Context c) {
+              SharedPreferences s = sp(c);
+              long today = System.currentTimeMillis() / 86400000L, last = s.getLong("decayDay", today);
+              if (last >= today) {
+                if (!s.contains("decayDay")) s.edit().putLong("decayDay", today).apply();
+                return;
               }
-
-              public void setTool(int t) {
-                  tool = t;
-                  busy = false;
-                  cur = null;
-                  invalidate();
-              }
-
-              public void setPen(int col, int wi) {
-                  penColor = col;
-                  penWidth = WIDTHS[wi];
-                  textSize = TSIZES[wi];
-              }
-
-              void clearDetails() {
-                  synchronized (details) {
-                      details.clear();
+              long el = Math.min(today - last, 30);
+              SharedPreferences.Editor e = s.edit();
+              if (s.getBoolean("grow", true)) {
+                for (Map.Entry<String, ?> en : s.getAll().entrySet()) {
+                  String k = en.getKey();
+                  if (k.startsWith("sc_") && en.getValue() instanceof Float && s.getLong("lu_" + k.substring(3), 0) < today) {
+                    e.putFloat(k, Math.max(0.6f, (Float) en.getValue() - 0.015f * el));
                   }
+                }
               }
+              e.putLong("decayDay", today).apply();
+            }
 
-              void relayout() {
-                  if (!ready || getWidth() == 0) return;
-                  docW = getWidth();
-                  float y = gap;
-                  boolean odd = (rot & 1) == 1;
-                  for (int i = 0; i < n; i++) {
-                      float dw = odd ? ph[i] : pw[i], dh = odd ? pw[i] : ph[i];
-                      hh[i] = docW * dh / dw;
-                      top[i] = y;
-                      y += hh[i] + gap;
-                  }
-                  docH = y;
-              }
+            public static void launch(Context c, Item it) {
+              try {
+                if (it.shortcut) {
+                  LauncherApps la = (LauncherApps) c.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                  la.startShortcut(it.pkg, it.scId, null, null, Process.myUserHandle());
+                } else {
+                  Intent i = new Intent(Intent.ACTION_MAIN);
+                  i.addCategory(Intent.CATEGORY_LAUNCHER);
+                  i.setClassName(it.pkg, it.cls);
+                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+                  c.startActivity(i);
+                }
+                bump(c, it.key);
+              } catch (Throwable t) { toast(c, "Cannot open"); }
+            }
 
-              void settle() {
-                  if (!ready || restored || getWidth() == 0 || getHeight() == 0) return;
-                  relayout();
-                  restored = true;
-                  int p = Math.max(0, Math.min(n - 1, doc.page));
-                  applyState(p, doc.frac, doc.zoom <= 0 ? 1f : doc.zoom, doc.txn);
-              }
+            public static void unpin(Context c, Item it) {
+              try {
+                LauncherApps la = (LauncherApps) c.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+                LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
+                q.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
+                q.setPackage(it.pkg);
+                List<String> ids = new ArrayList<String>();
+                List<ShortcutInfo> l = la.getShortcuts(q, Process.myUserHandle());
+                if (l != null) for (ShortcutInfo s : l) if (!s.getId().equals(it.scId)) ids.add(s.getId());
+                la.pinShortcuts(it.pkg, ids, Process.myUserHandle());
+              } catch (Throwable t) {}
+            }
 
-              void applyState(int p, float frac, float z, float txn) {
-                  p = Math.max(0, Math.min(n - 1, p));
-                  s = Math.max(MIN, Math.min(MAX, z));
-                  tx = txn * getWidth();
-                  ty = -(top[p] + frac * hh[p]) * s;
-                  clampPos();
-                  notifyPage();
-                  invalidate();
-              }
+            public static String wx(int c) {
+              if (c == 0) return "\u2600\uFE0F";
+              if (c <= 2) return "\uD83C\uDF24\uFE0F";
+              if (c == 3) return "\u2601\uFE0F";
+              if (c == 45 || c == 48) return "\uD83C\uDF2B\uFE0F";
+              if (c >= 51 && c <= 57) return "\uD83C\uDF26\uFE0F";
+              if (c >= 61 && c <= 67) return "\uD83C\uDF27\uFE0F";
+              if (c >= 71 && c <= 77) return "\u2744\uFE0F";
+              if (c >= 80 && c <= 82) return "\uD83C\uDF27\uFE0F";
+              if (c == 85 || c == 86) return "\u2744\uFE0F";
+              if (c >= 95) return "\u26C8\uFE0F";
+              return "\u2601\uFE0F";
+            }
 
-              float[] capture() {
-                  float vt = -ty / s;
-                  int p = findPage(vt);
-                  return new float[]{p, (vt - top[p]) / hh[p], s, tx / docW};
-              }
+            public static String tmp(Context c, double v) {
+              if (sp(c).getBoolean("fahr", false)) v = v * 9 / 5 + 32;
+              return Math.round(v) + "\u00B0";
+            }
 
-              @Override
-              protected void onSizeChanged(int w, int h, int ow, int oh) {
-                  super.onSizeChanged(w, h, ow, oh);
-                  if (!ready) return;
-                  cache.evictAll();
-                  clearDetails();
-                  if (!restored) {
-                      settle();
-                      return;
-                  }
-                  float[] st = capture();
-                  relayout();
-                  applyState((int) st[0], st[1], st[2], st[3]);
-              }
+            static String get(String u) throws Exception {
+              HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+              c.setConnectTimeout(10000);
+              c.setReadTimeout(15000);
+              BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+              StringBuilder b = new StringBuilder();
+              String l;
+              while ((l = r.readLine()) != null) b.append(l);
+              r.close();
+              c.disconnect();
+              return b.toString();
+            }
 
-              int findPage(float y) {
-                  int lo = 0, hi = n - 1;
-                  while (lo < hi) {
-                      int mid = (lo + hi + 1) >>> 1;
-                      if (top[mid] <= y) lo = mid;
-                      else hi = mid - 1;
-                  }
-                  return lo;
-              }
+            public static boolean wxStale(Context c) {
+              SharedPreferences s = sp(c);
+              long now = System.currentTimeMillis();
+              if (now - s.getLong("wxTry", 0) < 3600000L) return false;
+              return !s.contains("wx") || now - s.getLong("wxTime", 0) > 7 * 86400000L
+                || !s.getString("city", "Chittagong").equals(s.getString("wxCity", ""));
+            }
 
-              void clampPos() {
-                  float W = getWidth(), H = getHeight(), cw = docW * s, ch = docH * s;
-                  if (cw <= W) tx = (W - cw) / 2;
-                  else tx = Math.max(W - cw, Math.min(0, tx));
-                  if (ch <= H) ty = 0;
-                  else ty = Math.max(H - ch, Math.min(0, ty));
-              }
-
-              void toScreen(int p, float nx, float ny) {
-                  float u = nx, v = ny;
-                  switch (rot) {
-                      case 1: u = 1 - ny; v = nx; break;
-                      case 2: u = 1 - nx; v = 1 - ny; break;
-                      case 3: u = ny; v = 1 - nx; break;
-                      default: break;
-                  }
-                  ox = tx + u * docW * s;
-                  oy = ty + (top[p] + v * hh[p]) * s;
-              }
-
-              void mapTo(int p, float x, float y) {
-                  float u = Math.max(0, Math.min(1, (x - tx) / s / docW));
-                  float v = Math.max(0, Math.min(1, ((y - ty) / s - top[p]) / hh[p]));
-                  switch (rot) {
-                      case 1: hx = v; hy = 1 - u; break;
-                      case 2: hx = 1 - u; hy = 1 - v; break;
-                      case 3: hx = 1 - v; hy = u; break;
-                      default: hx = u; hy = v; break;
-                  }
-              }
-
-              int hitPage(float x, float y) {
-                  float dx = (x - tx) / s, dy = (y - ty) / s;
-                  if (dx < 0 || dx > docW) return -1;
-                  int p = findPage(dy);
-                  if (dy < top[p] || dy > top[p] + hh[p]) return -1;
-                  mapTo(p, x, y);
-                  return p;
-              }
-
-              int key(int p, int t) {
-                  return (p * 4 + rot) * 4 + t;
-              }
-
-              void add(ArrayList<Req> l, Req q) {
-                  if (!failed.contains(q.key) && q.key != inflight) l.add(q);
-              }
-
-              Req base(int i, int t, int[] tw) {
-                  Req q = new Req();
-                  q.type = 0;
-                  q.page = i;
-                  q.tier = t;
-                  q.key = key(i, t);
-                  q.rot = rot;
-                  q.w = tw[t];
-                  q.h = Math.max(1, Math.round(tw[t] * hh[i] / docW));
-                  return q;
-              }
-
-              int curPage() {
-                  float H = getHeight();
-                  if (docH * s > H && -ty + H >= docH * s - 2) return n - 1;
-                  return findPage((-ty + H * 0.25f) / s);
-              }
-
-              public int current() {
-                  return ready && restored ? curPage() : 0;
-              }
-
-              void notifyPage() {
-                  if (!ready || !restored || host == null) return;
-                  final int p = curPage();
-                  if (p != lastPage) {
-                      lastPage = p;
-                      post(new Runnable() {
-                          public void run() {
-                              if (alive && host != null) host.onPage(p);
-                          }
-                      });
-                  }
-              }
-
-              void touch() {
-                  lastMove = System.currentTimeMillis();
-                  notifyPage();
-                  invalidate();
-              }
-
-              void changed() {
-                  if (host != null) host.onChanged();
-              }
-
-              public void go(int p) {
-                  if (!ready || !restored) return;
-                  applyState(p, 0, s, tx / docW);
-                  lastMove = System.currentTimeMillis();
-              }
-
-              public void rotate() {
-                  if (!ready || !restored) return;
-                  float[] st = capture();
-                  rot = (rot + 1) & 3;
-                  cache.evictAll();
-                  clearDetails();
-                  failed.clear();
-                  relayout();
-                  applyState((int) st[0], st[1], st[2], st[3]);
-                  doc.rot = rot;
-              }
-
-              public void sync() {
-                  if (doc == null) return;
-                  if (ready && restored) {
-                      float[] st = capture();
-                      doc.page = (int) st[0];
-                      doc.frac = st[1];
-                      doc.zoom = st[2];
-                      doc.txn = st[3];
-                      doc.pages = n;
-                  }
-                  doc.rot = rot;
-                  doc.mode = theme;
-              }
-
-              public void addText(int p, float x, float y, String t) {
-                  if (t == null || t.trim().isEmpty()) return;
-                  Store.Txt o = new Store.Txt();
-                  o.page = p;
-                  o.x = x;
-                  o.y = y;
-                  o.t = t;
-                  o.color = penColor;
-                  o.size = textSize;
-                  doc.texts.add(o);
-                  history.add(o);
-                  invalidate();
-                  changed();
-              }
-
-              public void editText(Store.Txt o, String t) {
-                  if (t == null || t.trim().isEmpty()) doc.texts.remove(o);
-                  else o.t = t;
-                  invalidate();
-                  changed();
-              }
-
-              public void undo() {
-                  while (!history.isEmpty()) {
-                      Object o = history.remove(history.size() - 1);
-                      boolean ok;
-                      if (o instanceof Store.Stroke) ok = doc.strokes.remove(o);
-                      else ok = doc.texts.remove(o);
-                      if (ok) {
-                          invalidate();
-                          changed();
-                          return;
-                      }
-                  }
-              }
-
-              void drawNotes(Canvas c, int p) {
-                  for (Store.Stroke st : doc.strokes) {
-                      if (st.page != p || st.n < 2) continue;
-                      path.rewind();
-                      for (int k = 0; k < st.n; k += 2) {
-                          toScreen(p, st.p[k], st.p[k + 1]);
-                          if (k == 0) path.moveTo(ox, oy);
-                          else path.lineTo(ox, oy);
-                      }
-                      if (st.n == 2) path.lineTo(ox + 0.1f, oy);
-                      ink.setColor(st.color);
-                      ink.setStrokeWidth(Math.max(1f, st.w * docW * s));
-                      c.drawPath(path, ink);
-                  }
-                  for (Store.Txt t : doc.texts) {
-                      if (t.page != p) continue;
-                      toScreen(p, t.x, t.y);
-                      tp.setColor(t.color);
-                      tp.setTextSize(Math.max(6f, t.size * docW * s));
-                      float lh = tp.getFontSpacing();
-                      String[] ls = t.t.split("\n");
-                      c.save();
-                      c.translate(ox, oy);
-                      c.rotate(90 * rot);
-                      for (int k = 0; k < ls.length; k++) c.drawText(ls[k], 0, -tp.ascent() + k * lh, tp);
-                      c.restore();
-                  }
-              }
-
-              float thumbH() {
-                  return 48 * dens;
-              }
-
-              void pill(Canvas c, String t, float cx, float cy) {
-                  float w = pillText.measureText(t) + 24 * dens, h = 30 * dens;
-                  pr.set(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2);
-                  c.drawRoundRect(pr, h / 2, h / 2, pillBg);
-                  c.drawText(t, cx, cy + pillText.getTextSize() * 0.35f, pillText);
-              }
-
-              @Override
-              protected void onDraw(Canvas c) {
-                  c.drawColor(BG[theme]);
-                  if (!ready || !restored) return;
-                  float W = getWidth(), H = getHeight();
-                  float vt = -ty / s, vb = (H - ty) / s;
-                  int a = Math.max(0, findPage(vt) - 1), b = Math.min(n - 1, findPage(vb) + 1);
-                  synchronized (details) {
-                      if (s <= 1.3f) {
-                          details.clear();
-                      } else {
-                          Iterator<Integer> it = details.keySet().iterator();
-                          while (it.hasNext()) {
-                              int k = it.next();
-                              if (k < a || k > b) it.remove();
-                          }
-                      }
-                  }
-                  float pwid = docW * s;
-                  int need = pwid <= W * 0.45f ? 1 : 2;
-                  int bw = (int) Math.min(W, 1600f);
-                  int[] tw = {Math.max(96, bw / 6), Math.max(96, bw / 2), bw};
-                  ArrayList<Req> r0 = new ArrayList<>(), r1 = new ArrayList<>(), r2 = new ArrayList<>();
-                  boolean zoomed = s > 1.3f && !sd.isInProgress() && !thumbDrag;
-                  for (int i = a; i <= b; i++) {
-                      float sy = ty + top[i] * s, sh = hh[i] * s;
-                      boolean vis = sy + sh > 0 && sy < H;
-                      if (!vis && thumbDrag) continue;
-                      Bitmap bm = null;
-                      int got = -1;
-                      int[] order = need == 1 ? new int[]{1, 2, 0} : new int[]{2, 1, 0};
-                      for (int t : order) {
-                          Bitmap x = cache.get(key(i, t));
-                          if (x != null) {
-                              bm = x;
-                              got = t;
-                              break;
-                          }
-                      }
-                      if (cache.get(key(i, 0)) == null) add(vis ? r0 : r2, base(i, 0, tw));
-                      boolean have = got == need || (need == 1 && got == 2);
-                      if (!have && !thumbDrag) add(vis ? r1 : r2, base(i, need, tw));
-                      if (!vis) continue;
-                      rect.set(tx, sy, tx + pwid, sy + sh);
-                      if (bm == null) c.drawRect(rect, pagePaint);
-                      else c.drawBitmap(bm, null, rect, bmpPaint);
-                      if (s > 1.3f) {
-                          Detail dt;
-                          synchronized (details) {
-                              dt = details.get(i);
-                          }
-                          if (dt != null && dt.rot == rot) {
-                              rect2.set(tx + dt.rl * s, sy + dt.rt * s, tx + dt.rr * s, sy + dt.rb * s);
-                              c.drawBitmap(dt.b, null, rect2, bmpPaint);
-                          }
-                          if (zoomed) {
-                              float vl = Math.max(0, -tx / s), vr = Math.min(docW, (W - tx) / s);
-                              float vp = Math.max(0, vt - top[i]), vq = Math.min(hh[i], vb - top[i]);
-                              boolean ok = dt != null && dt.rot == rot && Math.abs(s / dt.s - 1) < 0.12f
-                                      && dt.rl <= vl + 1 && dt.rt <= vp + 1 && dt.rr >= vr - 1 && dt.rb >= vq - 1;
-                              if (!ok && vr > vl && vq > vp) {
-                                  float mw = (vr - vl) * 0.08f, mh = (vq - vp) * 0.08f;
-                                  Req q = new Req();
-                                  q.type = 1;
-                                  q.page = i;
-                                  q.rot = rot;
-                                  q.s = s;
-                                  q.docW = docW;
-                                  q.rl = Math.max(0, vl - mw);
-                                  q.rr = Math.min(docW, vr + mw);
-                                  q.rt = Math.max(0, vp - mh);
-                                  q.rb = Math.min(hh[i], vq + mh);
-                                  q.w = (int) Math.ceil((q.rr - q.rl) * s);
-                                  q.h = (int) Math.ceil((q.rb - q.rt) * s);
-                                  q.key = 0x40000000 | (i << 2) | rot;
-                                  if (q.w > 0 && q.h > 0 && (long) q.w * q.h <= 6000000L) add(r1, q);
-                              }
-                          }
-                      }
-                      c.save();
-                      c.clipRect(rect);
-                      drawNotes(c, i);
-                      c.restore();
-                  }
-                  float ch = docH * s;
-                  boolean recent = System.currentTimeMillis() - lastMove < 1000;
-                  if (ch > H) {
-                      float th = thumbH(), tt = (-ty) / (ch - H) * (H - th);
-                      rect.set(W - 12 * dens, tt, W - 3 * dens, tt + th);
-                      c.drawRoundRect(rect, 5 * dens, 5 * dens, thumbPaint);
-                      if (thumbDrag) pill(c, (curPage() + 1) + " / " + n, W - 80 * dens, tt + th / 2);
-                  }
-                  if (recent && !thumbDrag) {
-                      pill(c, (curPage() + 1) + " / " + n, W / 2, H - 36 * dens);
-                      postInvalidateDelayed(400);
-                  }
-                  r0.addAll(r1);
-                  r0.addAll(r2);
-                  synchronized (lock) {
-                      wanted = r0;
-                      lock.notify();
-                  }
-              }
-
-              @Override
-              public void computeScroll() {
-                  if (scroller.computeScrollOffset()) {
-                      tx = scroller.getCurrX();
-                      ty = scroller.getCurrY();
-                      clampPos();
-                      touch();
-                  }
-              }
-
-              boolean hitThumb(float x, float y) {
-                  float H = getHeight(), ch = docH * s;
-                  if (ch <= H) return false;
-                  float th = thumbH(), tt = (-ty) / (ch - H) * (H - th);
-                  return x > getWidth() - 36 * dens && y > tt - 16 * dens && y < tt + th + 16 * dens;
-              }
-
-              void dragThumb(float y) {
-                  float H = getHeight(), ch = docH * s, th = thumbH();
-                  float f = Math.max(0, Math.min(1, (y - th / 2) / (H - th)));
-                  ty = -f * (ch - H);
-                  clampPos();
-                  touch();
-              }
-
-              @Override
-              public boolean onTouchEvent(MotionEvent e) {
-                  if (!ready || !restored) return true;
-                  int a = e.getActionMasked();
-                  float x = e.getX(), y = e.getY();
-                  if (a == MotionEvent.ACTION_DOWN) {
-                      scroller.forceFinished(true);
-                      if (hitThumb(x, y)) {
-                          thumbDrag = true;
-                          dragThumb(y);
-                          return true;
-                      }
-                  }
-                  if (thumbDrag) {
-                      if (a == MotionEvent.ACTION_MOVE) {
-                          dragThumb(y);
-                      } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                          thumbDrag = false;
-                          invalidate();
-                      }
-                      return true;
-                  }
-                  gd.onTouchEvent(e);
-                  sd.onTouchEvent(e);
-                  if (tool == PEN || tool == ERASE) annotate(e, a);
-                  return true;
-              }
-
-              void abort() {
-                  if (cur != null && cur.n < 12) doc.strokes.remove(cur);
-                  cur = null;
-                  busy = false;
-                  invalidate();
-              }
-
-              void annotate(MotionEvent e, int a) {
-                  float x = e.getX(), y = e.getY();
-                  switch (a) {
-                      case MotionEvent.ACTION_DOWN:
-                          busy = false;
-                          if (tool == PEN) {
-                              int p = hitPage(x, y);
-                              if (p >= 0) {
-                                  cur = new Store.Stroke();
-                                  cur.page = p;
-                                  cur.color = penColor;
-                                  cur.w = penWidth;
-                                  cur.add(hx, hy);
-                                  doc.strokes.add(cur);
-                                  history.add(cur);
-                                  busy = true;
-                                  invalidate();
-                              }
-                          } else {
-                              busy = true;
-                              erase(x, y);
-                          }
-                          break;
-                      case MotionEvent.ACTION_MOVE:
-                          if (!busy) break;
-                          if (e.getPointerCount() > 1) {
-                              abort();
-                              break;
-                          }
-                          if (tool == PEN && cur != null) {
-                              for (int k = 0; k < e.getHistorySize(); k++) {
-                                  mapTo(cur.page, e.getHistoricalX(k), e.getHistoricalY(k));
-                                  cur.add(hx, hy);
-                              }
-                              mapTo(cur.page, x, y);
-                              cur.add(hx, hy);
-                              invalidate();
-                          } else if (tool == ERASE) {
-                              erase(x, y);
-                          }
-                          break;
-                      case MotionEvent.ACTION_POINTER_DOWN:
-                          if (busy) abort();
-                          break;
-                      case MotionEvent.ACTION_UP:
-                          if (busy) changed();
-                          busy = false;
-                          cur = null;
-                          break;
-                      case MotionEvent.ACTION_CANCEL:
-                          abort();
-                          break;
-                      default:
-                          break;
-                  }
-              }
-
-              void erase(float x, float y) {
-                  int p = hitPage(x, y);
-                  if (p < 0) return;
-                  float rad = 14 * dens;
-                  boolean any = false;
-                  for (int i = doc.strokes.size() - 1; i >= 0; i--) {
-                      Store.Stroke st = doc.strokes.get(i);
-                      if (st.page != p) continue;
-                      for (int k = 0; k + 1 < st.n; k += 2) {
-                          toScreen(p, st.p[k], st.p[k + 1]);
-                          if (Math.abs(ox - x) < rad && Math.abs(oy - y) < rad) {
-                              doc.strokes.remove(i);
-                              any = true;
-                              break;
-                          }
-                      }
-                  }
-                  for (int i = doc.texts.size() - 1; i >= 0; i--) {
-                      Store.Txt t = doc.texts.get(i);
-                      if (t.page != p) continue;
-                      toScreen(p, t.x, t.y);
-                      if (Math.abs(ox - x) < rad * 3 && Math.abs(oy - y) < rad * 3) {
-                          doc.texts.remove(i);
-                          any = true;
-                      }
-                  }
-                  if (any) invalidate();
-              }
-
-              void textTap(float x, float y) {
-                  int p = hitPage(x, y);
-                  if (p < 0 || host == null) return;
-                  float nx = hx, ny = hy;
-                  Store.Txt hit = null;
-                  for (Store.Txt t : doc.texts) {
-                      if (t.page != p) continue;
-                      toScreen(p, t.x, t.y);
-                      if (Math.abs(ox - x) < 36 * dens && Math.abs(oy - y) < 36 * dens) hit = t;
-                  }
-                  host.onText(p, nx, ny, hit);
-              }
-
-              class GL extends GestureDetector.SimpleOnGestureListener {
-                  @Override
-                  public boolean onDown(MotionEvent e) {
-                      return true;
-                  }
-
-                  @Override
-                  public boolean onScroll(MotionEvent e1, MotionEvent e2, float dx, float dy) {
-                      if (busy) return true;
-                      tx -= dx;
-                      ty -= dy;
-                      clampPos();
-                      touch();
-                      return true;
-                  }
-
-                  @Override
-                  public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
-                      if (busy || sd.isInProgress()) return false;
-                      float W = getWidth(), H = getHeight(), cw = docW * s, ch = docH * s;
-                      int minX = cw <= W ? (int) tx : (int) (W - cw), maxX = cw <= W ? (int) tx : 0;
-                      int minY = ch <= H ? (int) ty : (int) (H - ch), maxY = ch <= H ? (int) ty : 0;
-                      scroller.fling((int) tx, (int) ty, (int) vx, (int) vy, minX, maxX, minY, maxY);
-                      postInvalidateOnAnimation();
-                      return true;
-                  }
-
-                  @Override
-                  public boolean onSingleTapConfirmed(MotionEvent e) {
-                      if (tool == VIEW && host != null) host.onTap();
-                      return true;
-                  }
-
-                  @Override
-                  public boolean onSingleTapUp(MotionEvent e) {
-                      if (tool == TEXT && !sd.isInProgress()) textTap(e.getX(), e.getY());
-                      return false;
-                  }
-
-                  @Override
-                  public boolean onDoubleTap(MotionEvent e) {
-                      if (tool != VIEW) return false;
-                      float ns = s > 1.05f ? 1f : 2.5f, r = ns / s, fx = e.getX(), fy = e.getY();
-                      tx = fx - (fx - tx) * r;
-                      ty = fy - (fy - ty) * r;
-                      s = ns;
-                      clampPos();
-                      failed.clear();
-                      touch();
-                      return true;
-                  }
-              }
-
-              class SL extends ScaleGestureDetector.SimpleOnScaleGestureListener {
-                  @Override
-                  public boolean onScaleBegin(ScaleGestureDetector d) {
-                      scroller.forceFinished(true);
-                      return true;
-                  }
-
-                  @Override
-                  public boolean onScale(ScaleGestureDetector d) {
-                      float ns = Math.max(MIN, Math.min(MAX, s * d.getScaleFactor()));
-                      float r = ns / s, fx = d.getFocusX(), fy = d.getFocusY();
-                      tx = fx - (fx - tx) * r;
-                      ty = fy - (fy - ty) * r;
-                      s = ns;
-                      clampPos();
-                      touch();
-                      return true;
-                  }
-
-                  @Override
-                  public void onScaleEnd(ScaleGestureDetector d) {
-                      failed.clear();
-                      invalidate();
-                  }
-              }
+            public static void fetchWeather(final Context c, final CB cb) {
+              final SharedPreferences s = sp(c);
+              s.edit().putLong("wxTry", System.currentTimeMillis()).apply();
+              new Thread(() -> {
+                boolean ok = false;
+                try {
+                  String city = s.getString("city", "Chittagong");
+                  JSONObject g = new JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=" + URLEncoder.encode(city, "UTF-8")));
+                  JSONObject r = g.getJSONArray("results").getJSONObject(0);
+                  String u = "https://api.open-meteo.com/v1/forecast?latitude=" + r.getDouble("latitude") + "&longitude=" + r.getDouble("longitude")
+                    + "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7";
+                  JSONObject f = new JSONObject(get(u)).getJSONObject("daily");
+                  JSONObject o = new JSONObject();
+                  JSONArray t = f.getJSONArray("time");
+                  o.put("t", t);
+                  o.put("c", f.getJSONArray("weather_code"));
+                  o.put("x", f.getJSONArray("temperature_2m_max"));
+                  o.put("n", f.getJSONArray("temperature_2m_min"));
+                  o.put("p", r.optString("name", city));
+                  s.edit().putString("wx", o.toString()).putLong("wxTime", System.currentTimeMillis()).putString("wxCity", city).apply();
+                  ok = true;
+                } catch (Exception e) {}
+                final boolean res = ok;
+                if (cb != null) new Handler(Looper.getMainLooper()).post(() -> cb.done(res));
+              }).start();
+            }
           }
           EOF
 
-          cat > app/src/main/java/com/awal/pdfreader/ReaderActivity.java << 'EOF'
-          package com.awal.pdfreader;
+      - name: Create views
+        run: |
+          cat > app/src/main/java/com/awal/launcher/WallView.java << 'EOF'
+          package com.awal.launcher;
 
-          import android.Manifest;
+          import android.content.Context;
+          import android.graphics.Canvas;
+          import android.graphics.LinearGradient;
+          import android.graphics.Paint;
+          import android.graphics.RadialGradient;
+          import android.graphics.Shader;
+          import android.view.View;
+
+          public class WallView extends View {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            public WallView(Context c) { super(c); }
+
+            @Override protected void onDraw(Canvas cv) {
+              float w = getWidth(), h = getHeight();
+              if (w == 0) return;
+              Context x = getContext();
+              int i = Util.wallIdx(x), n = Util.PAL.length;
+              int c1 = Util.PAL[i], c2 = Util.PAL[(i + 9) % n], c3 = Util.PAL[(i + 19) % n];
+              int st = Util.wallStyle(x, i);
+              float big = Math.max(w, h);
+              if (st == 1) p.setShader(new RadialGradient(w * 0.3f, h * 0.25f, big * 0.95f, c2, c1, Shader.TileMode.CLAMP));
+              else p.setShader(new LinearGradient(0, 0, w * 0.8f, h, c1, c2, Shader.TileMode.CLAMP));
+              cv.drawRect(0, 0, w, h, p);
+              int z = c3 & 0x00FFFFFF;
+              if (st == 2) {
+                blob(cv, w * 0.2f, h * 0.2f, big * 0.55f, z | 0xAA000000, z);
+                blob(cv, w * 0.85f, h * 0.5f, big * 0.5f, z | 0xAA000000, z);
+                blob(cv, w * 0.3f, h * 0.85f, big * 0.6f, z | 0xAA000000, z);
+              } else {
+                blob(cv, w * 0.85f, h * 0.15f, big * 0.5f, z | 0x77000000, z);
+              }
+              p.setShader(new LinearGradient(0, 0, 0, h, 0x00000000, 0x66000000, Shader.TileMode.CLAMP));
+              cv.drawRect(0, 0, w, h, p);
+            }
+
+            void blob(Canvas cv, float x, float y, float r, int a, int z) {
+              p.setShader(new RadialGradient(x, y, r, a, z, Shader.TileMode.CLAMP));
+              cv.drawCircle(x, y, r, p);
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/awal/launcher/DialView.java << 'EOF'
+          package com.awal.launcher;
+
+          import android.content.Context;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.Path;
+          import android.graphics.RectF;
+          import android.view.HapticFeedbackConstants;
+          import android.view.MotionEvent;
+          import android.view.View;
+          import android.view.ViewConfiguration;
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class DialView extends View {
+            public interface L {
+              void open(Item i);
+              void menu(Item i);
+              void hub();
+              void hubLong();
+            }
+
+            public L l;
+            List<Item> items = new ArrayList<Item>();
+            ArrayList<ArrayList<Item>> pages = new ArrayList<ArrayList<Item>>();
+            int page;
+            float rot, cx, cy, R, u, isz = 1f, dx, dy, last;
+            boolean moved, fired, hubHit, dirty = true;
+            Item pressed;
+            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+            Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
+            Paint ic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            Path path = new Path();
+            RectF dst = new RectF();
+
+            Runnable lp = new Runnable() {
+              @Override public void run() {
+                if (moved) return;
+                fired = true;
+                if (Util.sp(getContext()).getBoolean("haptic", true)) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                if (pressed != null && l != null) l.menu(pressed);
+                else if (hubHit && l != null) l.hubLong();
+                pressed = null;
+                invalidate();
+              }
+            };
+
+            public DialView(Context c) { super(c); }
+
+            public void setItems(List<Item> n) {
+              items = n;
+              dirty = true;
+              invalidate();
+            }
+
+            public void next() {
+              if (pages.size() > 1) {
+                page = (page + 1) % pages.size();
+                invalidate();
+              }
+            }
+
+            public void reset() {
+              page = 0;
+              rot = 0;
+              invalidate();
+            }
+
+            @Override protected void onSizeChanged(int w, int h, int ow, int oh) { dirty = true; }
+
+            float sz(Item i) { return u * 0.72f * i.score * isz; }
+
+            void build() {
+              pages.clear();
+              float w = getWidth(), h = getHeight();
+              cx = w / 2;
+              cy = h / 2;
+              R = Math.min(w, h) / 2 - Util.dp(getContext(), 2);
+              u = R / 4f;
+              isz = Util.sp(getContext()).getInt("isz", 100) / 100f;
+              int n = items.size(), idx = 0;
+              do {
+                ArrayList<Item> pg = new ArrayList<Item>();
+                pages.add(pg);
+                for (int ring = 0; ring < 3 && idx < n; ring++) {
+                  float rad = u * (1.45f + ring), circ = (float) (2 * Math.PI * rad), used = 0;
+                  int start = idx;
+                  while (idx < n) {
+                    float wd = sz(items.get(idx)) * 1.12f;
+                    if (used + wd > circ && idx > start) break;
+                    used += wd;
+                    idx++;
+                  }
+                  float extra = Math.min((circ - used) / (idx - start), u * 0.5f), cum = 0;
+                  for (int k = start; k < idx; k++) {
+                    Item it = items.get(k);
+                    float wd = sz(it) * 1.12f + extra;
+                    it.ring = ring;
+                    it.ang = (cum + wd / 2) / rad + ring * 0.7f;
+                    cum += wd;
+                    pg.add(it);
+                  }
+                }
+              } while (idx < n);
+              if (page >= pages.size()) page = pages.size() - 1;
+            }
+
+            @Override protected void onDraw(Canvas c) {
+              if (getWidth() == 0) return;
+              if (dirty) {
+                build();
+                dirty = false;
+              }
+              Context x = getContext();
+              int ga = Math.min(255, (int) (Util.sp(x).getInt("glass", 28) * 2.55f));
+              fill.setStyle(Paint.Style.FILL);
+              fill.setColor(Color.argb(Math.min(255, ga / 2 + 12), 255, 255, 255));
+              c.drawCircle(cx, cy, R, fill);
+              line.setStyle(Paint.Style.STROKE);
+              line.setStrokeWidth(Util.dp(x, 1.2f));
+              line.setColor(Color.argb(130, 255, 255, 255));
+              c.drawCircle(cx, cy, R, line);
+              line.setColor(Color.argb(35, 255, 255, 255));
+              for (int k = 0; k < 3; k++) c.drawCircle(cx, cy, u * (1.45f + k), line);
+              fill.setColor(Color.argb(Math.min(255, ga + 25), 255, 255, 255));
+              c.drawCircle(cx, cy, u * 0.8f, fill);
+              txt.setTextAlign(Paint.Align.CENTER);
+              txt.setColor(Color.WHITE);
+              txt.setTextSize(u * 0.3f);
+              String lb = pressed != null ? pressed.label : (pages.size() > 1 ? (page + 1) + "/" + pages.size() : "Awal");
+              if (lb.length() > 9) lb = lb.substring(0, 8) + ".";
+              c.drawText(lb, cx, cy + u * 0.1f, txt);
+              boolean badge = Util.sp(x).getBoolean("badge", true);
+              ArrayList<Item> pg = pages.get(page);
+              for (Item it : pg) {
+                float a = it.ang + rot, r = u * (1.45f + it.ring);
+                float px = cx + (float) Math.cos(a) * r, py = cy + (float) Math.sin(a) * r;
+                float s = sz(it) * (it == pressed ? 1.15f : 1f);
+                fill.setColor(Color.argb(70, 255, 255, 255));
+                c.drawCircle(px, py, s / 2 + Util.dp(x, 1.5f), fill);
+                if (it.icon != null) {
+                  path.reset();
+                  path.addCircle(px, py, s / 2, Path.Direction.CW);
+                  c.save();
+                  c.clipPath(path);
+                  dst.set(px - s / 2, py - s / 2, px + s / 2, py + s / 2);
+                  c.drawBitmap(it.icon, null, dst, ic);
+                  c.restore();
+                }
+                if (it.locked && badge) {
+                  txt.setTextSize(s * 0.4f);
+                  c.drawText("\uD83D\uDD12", px + s * 0.3f, py - s * 0.1f, txt);
+                  txt.setTextSize(u * 0.3f);
+                }
+              }
+            }
+
+            Item hit(float x, float y) {
+              if (pages.isEmpty()) return null;
+              ArrayList<Item> pg = pages.get(page);
+              for (int k = pg.size() - 1; k >= 0; k--) {
+                Item it = pg.get(k);
+                float a = it.ang + rot, r = u * (1.45f + it.ring);
+                float px = cx + (float) Math.cos(a) * r, py = cy + (float) Math.sin(a) * r;
+                float rad = Math.max(sz(it) / 2, Util.dp(getContext(), 16));
+                if (Math.hypot(x - px, y - py) <= rad) return it;
+              }
+              return null;
+            }
+
+            @Override public boolean onTouchEvent(MotionEvent e) {
+              float x = e.getX(), y = e.getY();
+              switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                  if (Math.hypot(x - cx, y - cy) > R + Util.dp(getContext(), 8)) return false;
+                  dx = x;
+                  dy = y;
+                  moved = false;
+                  fired = false;
+                  last = (float) Math.atan2(y - cy, x - cx);
+                  pressed = hit(x, y);
+                  hubHit = Math.hypot(x - cx, y - cy) < u * 0.8f;
+                  if (pressed != null || hubHit) postDelayed(lp, ViewConfiguration.getLongPressTimeout());
+                  invalidate();
+                  return true;
+                case MotionEvent.ACTION_MOVE:
+                  if (!moved && Math.hypot(x - dx, y - dy) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
+                    moved = true;
+                    removeCallbacks(lp);
+                    pressed = null;
+                  }
+                  if (moved) {
+                    float a = (float) Math.atan2(y - cy, x - cx);
+                    float d = a - last;
+                    if (d > Math.PI) d -= (float) (2 * Math.PI);
+                    if (d < -Math.PI) d += (float) (2 * Math.PI);
+                    rot += d;
+                    last = a;
+                    invalidate();
+                  }
+                  return true;
+                case MotionEvent.ACTION_UP:
+                  removeCallbacks(lp);
+                  if (!moved && !fired && l != null) {
+                    if (pressed != null) l.open(pressed);
+                    else if (hubHit) l.hub();
+                  }
+                  pressed = null;
+                  invalidate();
+                  return true;
+                case MotionEvent.ACTION_CANCEL:
+                  removeCallbacks(lp);
+                  pressed = null;
+                  invalidate();
+                  return true;
+              }
+              return true;
+            }
+          }
+          EOF
+
+      - name: Create activities
+        run: |
+          cat > app/src/main/java/com/awal/launcher/PinActivity.java << 'EOF'
+          package com.awal.launcher;
+
+          import android.app.Activity;
+          import android.content.pm.LauncherApps;
+          import android.os.Bundle;
+          import android.widget.Toast;
+
+          public class PinActivity extends Activity {
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              try {
+                LauncherApps la = (LauncherApps) getSystemService(LAUNCHER_APPS_SERVICE);
+                LauncherApps.PinItemRequest r = la.getPinItemRequest(getIntent());
+                if (r != null && r.isValid() && r.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
+                  if (r.accept()) Toast.makeText(this, "Added to home", Toast.LENGTH_SHORT).show();
+                }
+              } catch (Throwable t) {}
+              finish();
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/awal/launcher/MainActivity.java << 'EOF'
+          package com.awal.launcher;
+
           import android.app.Activity;
           import android.app.AlertDialog;
-          import android.content.pm.PackageManager;
-          import android.database.Cursor;
+          import android.app.Dialog;
+          import android.content.BroadcastReceiver;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.content.IntentFilter;
+          import android.content.SharedPreferences;
           import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.ColorDrawable;
           import android.graphics.drawable.GradientDrawable;
           import android.net.Uri;
           import android.os.Build;
           import android.os.Bundle;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.provider.OpenableColumns;
-          import android.text.InputType;
-          import android.text.TextUtils;
+          import android.provider.Settings;
           import android.view.Gravity;
           import android.view.View;
-          import android.view.ViewGroup;
-          import android.view.WindowManager;
-          import android.widget.EditText;
+          import android.view.Window;
           import android.widget.FrameLayout;
+          import android.widget.HorizontalScrollView;
           import android.widget.LinearLayout;
-          import android.widget.ProgressBar;
+          import android.widget.TextClock;
           import android.widget.TextView;
-          import android.widget.Toast;
-          import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
-          import com.tom_roush.pdfbox.io.MemoryUsageSetting;
-          import com.tom_roush.pdfbox.pdmodel.PDDocument;
-          import java.io.File;
-          import java.io.FileInputStream;
-          import java.io.FileOutputStream;
-          import java.io.IOException;
-          import java.io.InputStream;
-          import java.io.OutputStream;
+          import org.json.JSONArray;
+          import org.json.JSONObject;
+          import java.text.SimpleDateFormat;
           import java.util.ArrayList;
-          import java.util.Collections;
+          import java.util.Calendar;
+          import java.util.Date;
+          import java.util.List;
+          import java.util.Locale;
+          import java.util.Set;
 
-          public class ReaderActivity extends Activity implements PdfView.Host {
-              static final int GOLD = 0xFFFFD54F;
-              static final int[] COLORS = {0xFFE53935, 0xFF1E88E5, 0xFF43A047, 0x99FDD835, 0xFF000000, 0xFFFB8C00};
-              PdfView view;
-              LinearLayout topBar, bottom, palette;
-              TextView title, pageTv, bmBtn, penB, textB, eraseB, sizeB;
-              ProgressBar pb;
-              Store.Doc doc;
-              File curPdf;
-              Handler h;
-              int pages, widthIdx = 1, color = COLORS[0];
-              GradientDrawable[] gds = new GradientDrawable[COLORS.length];
-              final Runnable saver = new Runnable() {
-                  public void run() {
-                      save();
-                  }
+          public class MainActivity extends Activity {
+            WallView wall;
+            DialView dial;
+            LinearLayout panel, wxRow;
+            TextClock clock;
+
+            BroadcastReceiver rc = new BroadcastReceiver() {
+              @Override public void onReceive(Context c, Intent i) {
+                Util.IC.clear();
+                reload();
+              }
+            };
+
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+              FrameLayout root = new FrameLayout(this);
+              wall = new WallView(this);
+              root.addView(wall, new FrameLayout.LayoutParams(-1, -1));
+              LinearLayout content = new LinearLayout(this);
+              content.setOrientation(LinearLayout.VERTICAL);
+              content.setFitsSystemWindows(true);
+              int m = Util.dpi(this, 12);
+
+              panel = new LinearLayout(this);
+              panel.setOrientation(LinearLayout.HORIZONTAL);
+              panel.setGravity(Gravity.CENTER_VERTICAL);
+              panel.setPadding(m, m / 2, m, m / 2);
+              LinearLayout cb = new LinearLayout(this);
+              cb.setOrientation(LinearLayout.VERTICAL);
+              clock = new TextClock(this);
+              clock.setTextSize(28);
+              clock.setTypeface(Typeface.DEFAULT_BOLD);
+              clock.setTextColor(Color.WHITE);
+              TextClock date = new TextClock(this);
+              date.setTextSize(12);
+              date.setTextColor(0xCCFFFFFF);
+              date.setFormat12Hour("EEE, d MMM");
+              date.setFormat24Hour("EEE, d MMM");
+              cb.addView(clock);
+              cb.addView(date);
+              cb.setOnClickListener(v -> showCal());
+              panel.addView(cb);
+              HorizontalScrollView hs = new HorizontalScrollView(this);
+              hs.setHorizontalScrollBarEnabled(false);
+              wxRow = new LinearLayout(this);
+              wxRow.setOrientation(LinearLayout.HORIZONTAL);
+              hs.addView(wxRow);
+              hs.setOnClickListener(v -> showWx());
+              LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, -2, 1f);
+              hp.leftMargin = m;
+              panel.addView(hs, hp);
+              TextView gear = new TextView(this);
+              gear.setText("\u2699");
+              gear.setTextSize(26);
+              gear.setTextColor(Color.WHITE);
+              gear.setPadding(m, 0, 0, 0);
+              gear.setOnClickListener(v -> openSettings());
+              panel.addView(gear);
+              LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
+              pp.setMargins(m, m, m, 0);
+              content.addView(panel, pp);
+
+              dial = new DialView(this);
+              dial.l = new DialView.L() {
+                @Override public void open(Item i) { launchItem(i); }
+                @Override public void menu(Item i) { itemMenu(i); }
+                @Override public void hub() { dial.next(); }
+                @Override public void hubLong() { homeMenu(); }
               };
+              LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, 0, 1f);
+              dp.setMargins(m, m, m, m);
+              content.addView(dial, dp);
+              root.addView(content, new FrameLayout.LayoutParams(-1, -1));
+              root.setOnLongClickListener(v -> {
+                homeMenu();
+                return true;
+              });
+              setContentView(root);
 
-              int dp(int v) {
-                  return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+              IntentFilter f = new IntentFilter();
+              f.addAction(Intent.ACTION_PACKAGE_ADDED);
+              f.addAction(Intent.ACTION_PACKAGE_REMOVED);
+              f.addAction(Intent.ACTION_PACKAGE_REPLACED);
+              f.addDataScheme("package");
+              if (Build.VERSION.SDK_INT >= 33) registerReceiver(rc, f, Context.RECEIVER_EXPORTED);
+              else registerReceiver(rc, f);
+            }
+
+            @Override protected void onResume() {
+              super.onResume();
+              Util.decay(this);
+              apply();
+              reload();
+              if (Util.wxStale(this)) {
+                Util.fetchWeather(this, ok -> {
+                  if (ok) renderWx();
+                });
               }
+            }
 
-              TextView lab(String t, View.OnClickListener l) {
-                  TextView v = new TextView(this);
-                  v.setText(t);
-                  v.setTextColor(Color.WHITE);
-                  v.setTextSize(13);
-                  v.setGravity(Gravity.CENTER);
-                  v.setOnClickListener(l);
-                  v.setLayoutParams(new LinearLayout.LayoutParams(0, dp(48), 1));
-                  return v;
+            @Override protected void onNewIntent(Intent i) {
+              super.onNewIntent(i);
+              dial.reset();
+            }
+
+            @Override protected void onDestroy() {
+              try { unregisterReceiver(rc); } catch (Exception e) {}
+              super.onDestroy();
+            }
+
+            @Override public void onBackPressed() {}
+
+            void apply() {
+              SharedPreferences s = Util.sp(this);
+              String f = s.getBoolean("h24", false) ? "HH:mm" : "h:mm a";
+              clock.setFormat12Hour(f);
+              clock.setFormat24Hour(f);
+              panel.setBackground(Util.glass(this, 22));
+              wall.invalidate();
+              dial.dirty = true;
+              dial.invalidate();
+              renderWx();
+            }
+
+            void reload() {
+              new Thread(() -> {
+                final List<Item> l = Util.all(MainActivity.this);
+                runOnUiThread(() -> dial.setItems(l));
+              }).start();
+            }
+
+            void launchItem(Item it) {
+              if (it.locked && Util.hasPin(this)) Util.auth(this, () -> Util.launch(this, it));
+              else Util.launch(this, it);
+            }
+
+            void itemMenu(Item it) {
+              boolean sc = it.shortcut;
+              String[] o = sc ? new String[]{"Remove shortcut"} : new String[]{"App info", "Uninstall", "Hide", it.locked ? "Unlock" : "Lock"};
+              new AlertDialog.Builder(this).setTitle(it.label).setItems(o, (d, w) -> {
+                if (sc) {
+                  Util.unpin(this, it);
+                  reload();
+                } else if (w == 0) {
+                  startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + it.pkg)));
+                } else if (w == 1) {
+                  startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + it.pkg)));
+                } else if (w == 2) {
+                  Util.toggle(this, "hidden", it.key);
+                  reload();
+                  Util.toast(this, "Hidden. Restore in Settings > Hidden apps");
+                } else {
+                  lockToggle(it);
+                }
+              }).show();
+            }
+
+            void lockToggle(Item it) {
+              Runnable r = () -> {
+                Util.toggle(this, "locked", it.key);
+                reload();
+              };
+              if (!Util.hasPin(this)) Util.setPin(this, r);
+              else if (it.locked) Util.auth(this, r);
+              else r.run();
+            }
+
+            void homeMenu() {
+              String[] o = {"Settings", "Next wallpaper", "Hidden apps", "Calendar"};
+              new AlertDialog.Builder(this).setItems(o, (d, w) -> {
+                if (w == 0) openSettings();
+                else if (w == 1) nextWall();
+                else if (w == 2) hiddenList();
+                else showCal();
+              }).show();
+            }
+
+            void nextWall() {
+              SharedPreferences s = Util.sp(this);
+              if (s.getInt("wmode", 0) == 1) s.edit().putInt("widx", s.getInt("widx", 0) + 1).apply();
+              else s.edit().putInt("woff", s.getInt("woff", 0) + 1).apply();
+              wall.invalidate();
+            }
+
+            void openSettings() {
+              Runnable r = () -> startActivity(new Intent(this, SettingsActivity.class));
+              if (Util.sp(this).getBoolean("lockset", false)) Util.auth(this, r);
+              else r.run();
+            }
+
+            void hiddenList() {
+              Util.auth(this, () -> {
+                Set<String> h = Util.set(this, "hidden");
+                List<Item> hs = new ArrayList<Item>();
+                for (Item i : Util.apps(this, false)) if (h.contains(i.key)) hs.add(i);
+                if (hs.isEmpty()) {
+                  Util.toast(this, "No hidden apps");
+                  return;
+                }
+                String[] n = new String[hs.size()];
+                for (int k = 0; k < n.length; k++) n[k] = hs.get(k).label;
+                new AlertDialog.Builder(this).setTitle("Hidden apps").setItems(n, (d, w) -> Util.launch(this, hs.get(w))).show();
+              });
+            }
+
+            TextView wt(String t, float sz, int col) {
+              TextView v = new TextView(this);
+              v.setText(t);
+              v.setTextSize(sz);
+              v.setTextColor(col);
+              v.setGravity(Gravity.CENTER);
+              return v;
+            }
+
+            void renderWx() {
+              wxRow.removeAllViews();
+              String raw = Util.sp(this).getString("wx", "");
+              int shown = 0;
+              try {
+                if (raw.length() > 0) {
+                  JSONObject o = new JSONObject(raw);
+                  JSONArray t = o.getJSONArray("t"), c = o.getJSONArray("c"), x = o.getJSONArray("x");
+                  SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                  SimpleDateFormat out = new SimpleDateFormat("EEE", Locale.getDefault());
+                  String today = in.format(new Date());
+                  for (int i = 0; i < t.length(); i++) {
+                    String d = t.getString(i);
+                    if (d.compareTo(today) < 0) continue;
+                    LinearLayout col = new LinearLayout(this);
+                    col.setOrientation(LinearLayout.VERTICAL);
+                    col.setGravity(Gravity.CENTER);
+                    col.addView(wt(d.equals(today) ? "Today" : out.format(in.parse(d)), 11, 0xCCFFFFFF));
+                    col.addView(wt(Util.wx(c.optInt(i)), 18, Color.WHITE));
+                    col.addView(wt(Util.tmp(this, x.optDouble(i)), 12, Color.WHITE));
+                    wxRow.addView(col, new LinearLayout.LayoutParams(Util.dpi(this, 44), -2));
+                    shown++;
+                  }
+                }
+              } catch (Exception e) {}
+              if (shown == 0) wxRow.addView(wt(raw.length() == 0 ? "Weather: set city in Settings" : "Weather: offline, no data", 12, 0xCCFFFFFF));
+            }
+
+            void showWx() {
+              String raw = Util.sp(this).getString("wx", "");
+              if (raw.length() == 0) {
+                Util.toast(this, "No weather yet. Set city in Settings");
+                return;
               }
+              try {
+                JSONObject o = new JSONObject(raw);
+                JSONArray t = o.getJSONArray("t"), c = o.getJSONArray("c"), x = o.getJSONArray("x"), n = o.getJSONArray("n");
+                String[] rows = new String[t.length()];
+                SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                SimpleDateFormat out = new SimpleDateFormat("EEE d MMM", Locale.getDefault());
+                for (int i = 0; i < rows.length; i++) {
+                  rows[i] = out.format(in.parse(t.getString(i))) + "   " + Util.wx(c.optInt(i)) + "   " + Util.tmp(this, x.optDouble(i)) + " / " + Util.tmp(this, n.optDouble(i));
+                }
+                new AlertDialog.Builder(this).setTitle(o.optString("p", "Weather")).setItems(rows, null).show();
+              } catch (Exception e) {}
+            }
 
-              @Override
-              protected void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                  getWindow().setStatusBarColor(0xFF1F2A3C);
-                  h = new Handler(Looper.getMainLooper());
-                  FrameLayout root = new FrameLayout(this);
-                  view = new PdfView(this);
-                  root.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            LinearLayout row() {
+              LinearLayout r = new LinearLayout(this);
+              r.setOrientation(LinearLayout.HORIZONTAL);
+              r.setGravity(Gravity.CENTER);
+              return r;
+            }
 
-                  topBar = new LinearLayout(this);
-                  topBar.setOrientation(LinearLayout.HORIZONTAL);
-                  topBar.setGravity(Gravity.CENTER_VERTICAL);
-                  topBar.setBackgroundColor(0xE61F2A3C);
-                  TextView back = new TextView(this);
-                  back.setText("<");
-                  back.setTextColor(Color.WHITE);
-                  back.setTextSize(22);
-                  back.setGravity(Gravity.CENTER);
-                  back.setOnClickListener(new View.OnClickListener() {
-                      public void onClick(View v) {
-                          finish();
-                      }
-                  });
-                  topBar.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
-                  title = new TextView(this);
-                  title.setTextColor(Color.WHITE);
-                  title.setTextSize(15);
-                  title.setSingleLine(true);
-                  title.setEllipsize(TextUtils.TruncateAt.END);
-                  topBar.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                  pageTv = new TextView(this);
-                  pageTv.setTextColor(GOLD);
-                  pageTv.setTextSize(14);
-                  pageTv.setGravity(Gravity.CENTER);
-                  pageTv.setPadding(dp(14), 0, dp(14), 0);
-                  pageTv.setOnClickListener(new View.OnClickListener() {
-                      public void onClick(View v) {
-                          goDialog();
-                      }
-                  });
-                  topBar.addView(pageTv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(48)));
-                  root.addView(topBar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+            TextView cell(String t, int w, int col, float sz) {
+              TextView v = new TextView(this);
+              v.setText(t);
+              v.setTextColor(col);
+              v.setTextSize(sz);
+              v.setGravity(Gravity.CENTER);
+              v.setLayoutParams(new LinearLayout.LayoutParams(w, w));
+              return v;
+            }
 
-                  bottom = new LinearLayout(this);
-                  bottom.setOrientation(LinearLayout.VERTICAL);
-                  palette = new LinearLayout(this);
-                  palette.setOrientation(LinearLayout.VERTICAL);
-                  palette.setBackgroundColor(0xE61F2A3C);
-                  palette.setVisibility(View.GONE);
-                  LinearLayout row1 = new LinearLayout(this);
-                  row1.setOrientation(LinearLayout.HORIZONTAL);
-                  penB = lab("কলম", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          setTool(PdfView.PEN);
-                      }
-                  });
-                  textB = lab("লেখা", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          setTool(PdfView.TEXT);
-                      }
-                  });
-                  eraseB = lab("মোছা", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          setTool(PdfView.ERASE);
-                      }
-                  });
-                  TextView undoB = lab("আনডু", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          view.undo();
-                      }
-                  });
-                  sizeB = lab("সাইজ 2", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          widthIdx = (widthIdx + 1) % 3;
-                          sizeB.setText("সাইজ " + (widthIdx + 1));
-                          view.setPen(color, widthIdx);
-                      }
-                  });
-                  TextView doneB = lab("শেষ", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          setTool(PdfView.VIEW);
-                      }
-                  });
-                  row1.addView(penB);
-                  row1.addView(textB);
-                  row1.addView(eraseB);
-                  row1.addView(undoB);
-                  row1.addView(sizeB);
-                  row1.addView(doneB);
-                  LinearLayout row2 = new LinearLayout(this);
-                  row2.setOrientation(LinearLayout.HORIZONTAL);
-                  row2.setGravity(Gravity.CENTER);
-                  for (int i = 0; i < COLORS.length; i++) {
-                      final int idx = i;
-                      View dot = new View(this);
+            void showCal() {
+              Dialog d = new Dialog(this);
+              d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+              LinearLayout box = new LinearLayout(this);
+              box.setOrientation(LinearLayout.VERTICAL);
+              int p = Util.dpi(this, 14);
+              box.setPadding(p, p, p, p);
+              box.setBackground(Util.dark(this, 24));
+              d.setContentView(box);
+              d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+              fillCal(box, Calendar.getInstance());
+              d.show();
+            }
+
+            void fillCal(final LinearLayout box, final Calendar m) {
+              box.removeAllViews();
+              m.set(Calendar.DAY_OF_MONTH, 1);
+              int cs = Util.dpi(this, 40);
+              int first = new int[]{7, 1, 2}[Util.sp(this).getInt("wstart", 0)];
+              LinearLayout hd = row();
+              TextView pv = cell("\u2039", cs, Color.WHITE, 28);
+              pv.setOnClickListener(v -> {
+                m.add(Calendar.MONTH, -1);
+                fillCal(box, m);
+              });
+              TextView ttl = cell(new SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(m.getTime()), cs, Color.WHITE, 18);
+              ttl.setLayoutParams(new LinearLayout.LayoutParams(cs * 5, cs));
+              TextView nx = cell("\u203A", cs, Color.WHITE, 28);
+              nx.setOnClickListener(v -> {
+                m.add(Calendar.MONTH, 1);
+                fillCal(box, m);
+              });
+              hd.addView(pv);
+              hd.addView(ttl);
+              hd.addView(nx);
+              box.addView(hd);
+              String[] names = {"S", "M", "T", "W", "T", "F", "S"};
+              LinearLayout wd = row();
+              for (int i = 0; i < 7; i++) wd.addView(cell(names[(first - 1 + i) % 7], cs, 0xAAFFFFFF, 12));
+              box.addView(wd);
+              int off = (m.get(Calendar.DAY_OF_WEEK) - first + 7) % 7;
+              int dim = m.getActualMaximum(Calendar.DAY_OF_MONTH);
+              Calendar t = Calendar.getInstance();
+              boolean cur = t.get(Calendar.YEAR) == m.get(Calendar.YEAR) && t.get(Calendar.MONTH) == m.get(Calendar.MONTH);
+              int day = 1;
+              for (int r = 0; r < 6 && day <= dim; r++) {
+                LinearLayout rw = row();
+                for (int c = 0; c < 7; c++) {
+                  TextView x;
+                  if (r * 7 + c < off || day > dim) {
+                    x = cell("", cs, Color.WHITE, 14);
+                  } else {
+                    int dow = (first - 1 + c) % 7 + 1;
+                    x = cell(String.valueOf(day), cs, dow == Calendar.FRIDAY ? 0xFFFF8A80 : Color.WHITE, 14);
+                    if (cur && day == t.get(Calendar.DAY_OF_MONTH)) {
                       GradientDrawable g = new GradientDrawable();
                       g.setShape(GradientDrawable.OVAL);
-                      g.setColor(COLORS[i]);
-                      gds[i] = g;
-                      dot.setBackgroundDrawable(g);
-                      dot.setOnClickListener(new View.OnClickListener() {
-                          public void onClick(View v) {
-                              color = COLORS[idx];
-                              markColor(idx);
-                              view.setPen(color, widthIdx);
-                          }
-                      });
-                      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(30), dp(30));
-                      lp.setMargins(dp(9), dp(6), dp(9), dp(6));
-                      row2.addView(dot, lp);
+                      g.setColor(0x66FFFFFF);
+                      x.setBackground(g);
+                      x.setTypeface(null, Typeface.BOLD);
+                    }
+                    day++;
                   }
-                  markColor(0);
-                  palette.addView(row1);
-                  palette.addView(row2);
-
-                  LinearLayout bar = new LinearLayout(this);
-                  bar.setOrientation(LinearLayout.HORIZONTAL);
-                  bar.setBackgroundColor(0xE61F2A3C);
-                  bmBtn = lab("বুকমার্ক", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          toggleMark();
-                      }
-                  });
-                  TextView listB = lab("সূচি", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          markList();
-                      }
-                  });
-                  TextView rotB = lab("ঘোরান", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          if (doc != null) {
-                              view.rotate();
-                              save();
-                          }
-                      }
-                  });
-                  TextView modeB = lab("মোড", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          modeDialog();
-                      }
-                  });
-                  TextView drawB = lab("আঁকুন", new View.OnClickListener() {
-                      public void onClick(View v) {
-                          if (doc != null) setTool(view.tool == PdfView.VIEW ? PdfView.PEN : PdfView.VIEW);
-                      }
-                  });
-                  bar.addView(bmBtn);
-                  bar.addView(listB);
-                  bar.addView(rotB);
-                  bar.addView(modeB);
-                  bar.addView(drawB);
-                  bottom.addView(palette);
-                  bottom.addView(bar);
-                  root.addView(bottom, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
-
-                  pb = new ProgressBar(this);
-                  root.addView(pb, new FrameLayout.LayoutParams(dp(48), dp(48), Gravity.CENTER));
-                  setContentView(root);
-
-                  Uri u = getIntent().getData();
-                  if (u != null && "file".equals(u.getScheme()) && Build.VERSION.SDK_INT >= 23 && Build.VERSION.SDK_INT < 33
-                          && checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                      requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE}, 7);
-                  } else {
-                      begin();
-                  }
+                  rw.addView(x);
+                }
+                box.addView(rw);
               }
-
-              @Override
-              public void onRequestPermissionsResult(int rc, String[] perms, int[] res) {
-                  super.onRequestPermissionsResult(rc, perms, res);
-                  begin();
-              }
-
-              void markColor(int sel) {
-                  for (int i = 0; i < gds.length; i++) {
-                      gds[i].setStroke(dp(i == sel ? 3 : 1), i == sel ? Color.WHITE : 0x88FFFFFF);
-                  }
-              }
-
-              void setTool(int t) {
-                  view.setTool(t);
-                  view.setPen(color, widthIdx);
-                  palette.setVisibility(t == PdfView.VIEW ? View.GONE : View.VISIBLE);
-                  penB.setTextColor(t == PdfView.PEN ? GOLD : Color.WHITE);
-                  textB.setTextColor(t == PdfView.TEXT ? GOLD : Color.WHITE);
-                  eraseB.setTextColor(t == PdfView.ERASE ? GOLD : Color.WHITE);
-                  if (t != PdfView.VIEW) {
-                      topBar.setVisibility(View.VISIBLE);
-                      bottom.setVisibility(View.VISIBLE);
-                  }
-              }
-
-              @Override
-              public void onBackPressed() {
-                  if (doc != null && view.tool != PdfView.VIEW) setTool(PdfView.VIEW);
-                  else super.onBackPressed();
-              }
-
-              void begin() {
-                  final Uri u = getIntent().getData();
-                  final String kx = getIntent().getStringExtra("key"), nx = getIntent().getStringExtra("name");
-                  new Thread(new Runnable() {
-                      public void run() {
-                          try {
-                              File dir = new File(getCacheDir(), "pdfs");
-                              dir.mkdirs();
-                              String key = null, name = nx;
-                              File pdf = null;
-                              if (kx != null) {
-                                  File f = new File(dir, kx + ".pdf");
-                                  if (f.exists() && f.length() > 0) {
-                                      pdf = f;
-                                      key = kx;
-                                  }
-                              }
-                              if (pdf == null) {
-                                  if (u == null) throw new IOException();
-                                  name = queryName(u);
-                                  File tmp = new File(dir, "tmp" + System.nanoTime() + ".src");
-                                  InputStream in = getContentResolver().openInputStream(u);
-                                  if (in == null) throw new IOException();
-                                  copy(in, tmp);
-                                  key = Store.hash(name + "|" + tmp.length());
-                                  pdf = new File(dir, key + ".pdf");
-                                  if (pdf.exists() && pdf.length() > 0) {
-                                      tmp.delete();
-                                  } else {
-                                      byte[] hd = new byte[4];
-                                      FileInputStream fi = new FileInputStream(tmp);
-                                      int rd = fi.read(hd);
-                                      fi.close();
-                                      if (rd == 4 && hd[0] == 'P' && hd[1] == 'K') {
-                                          DocConv.toPdf(tmp, pdf);
-                                          tmp.delete();
-                                      } else if (rd == 4 && (hd[0] & 0xFF) == 0xD0 && (hd[1] & 0xFF) == 0xCF) {
-                                          tmp.delete();
-                                          throw new IOException("doc");
-                                      } else if (!tmp.renameTo(pdf)) {
-                                          copy(new FileInputStream(tmp), pdf);
-                                          tmp.delete();
-                                      }
-                                  }
-                              }
-                              if (name == null) name = "document";
-                              pdf.setLastModified(System.currentTimeMillis());
-                              prune(dir, key);
-                              final File fp = pdf;
-                              final String fk = key, fn = name, fu = u == null ? "" : u.toString();
-                              runOnUiThread(new Runnable() {
-                                  public void run() {
-                                      if (!isFinishing()) start(fp, fk, fn, fu);
-                                  }
-                              });
-                          } catch (final Throwable t) {
-                              final String m = "doc".equals(t.getMessage()) ? "পুরোনো .doc ফাইল সাপোর্ট করে না, .docx ব্যবহার করুন" : "ফাইল খোলা যায়নি";
-                              runOnUiThread(new Runnable() {
-                                  public void run() {
-                                      Toast.makeText(ReaderActivity.this, m, Toast.LENGTH_LONG).show();
-                                      finish();
-                                  }
-                              });
-                          }
-                      }
-                  }).start();
-              }
-
-              static void copy(InputStream in, File out) throws IOException {
-                  OutputStream o = new FileOutputStream(out);
-                  try {
-                      byte[] b = new byte[65536];
-                      int r;
-                      while ((r = in.read(b)) > 0) o.write(b, 0, r);
-                  } finally {
-                      o.close();
-                      in.close();
-                  }
-              }
-
-              static void prune(File dir, String keep) {
-                  File[] fs = dir.listFiles();
-                  if (fs == null) return;
-                  ArrayList<File> l = new ArrayList<>();
-                  long now = System.currentTimeMillis();
-                  for (File f : fs) {
-                      String nm = f.getName();
-                      if ((nm.endsWith(".src") || nm.endsWith(".dec")) && now - f.lastModified() > 600000L) f.delete();
-                      else if (nm.endsWith(".pdf") && !nm.equals(keep + ".pdf")) l.add(f);
-                  }
-                  if (l.size() < 12) return;
-                  Collections.sort(l, new java.util.Comparator<File>() {
-                      public int compare(File a, File b) {
-                          return Long.compare(a.lastModified(), b.lastModified());
-                      }
-                  });
-                  for (int i = 0; i < l.size() - 11; i++) l.get(i).delete();
-              }
-
-              String queryName(Uri u) {
-                  String n = null;
-                  if ("content".equals(u.getScheme())) {
-                      Cursor c = null;
-                      try {
-                          c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
-                          if (c != null && c.moveToFirst()) n = c.getString(0);
-                      } catch (Exception e) {
-                      } finally {
-                          if (c != null) c.close();
-                      }
-                  }
-                  if (n == null) n = u.getLastPathSegment();
-                  if (n == null) n = "document";
-                  return n;
-              }
-
-              void start(File pdf, String key, String name, String uri) {
-                  curPdf = pdf;
-                  doc = Store.load(this, key, name, uri);
-                  title.setText(name);
-                  view.open(pdf, doc, this);
-              }
-
-              void askPass(boolean wrong) {
-                  pb.setVisibility(View.GONE);
-                  final EditText et = new EditText(this);
-                  et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-                  new AlertDialog.Builder(this).setTitle(wrong ? "ভুল পাসওয়ার্ড, আবার দিন" : "PDF-এর পাসওয়ার্ড দিন").setView(et).setCancelable(false)
-                          .setPositiveButton("খুলুন", new android.content.DialogInterface.OnClickListener() {
-                              public void onClick(android.content.DialogInterface d, int w) {
-                                  unlock(et.getText().toString());
-                              }
-                          }).setNegativeButton("বাতিল", new android.content.DialogInterface.OnClickListener() {
-                              public void onClick(android.content.DialogInterface d, int w) {
-                                  finish();
-                              }
-                          }).show();
-              }
-
-              void unlock(final String pw) {
-                  pb.setVisibility(View.VISIBLE);
-                  final File f = curPdf;
-                  new Thread(new Runnable() {
-                      public void run() {
-                          try {
-                              PDFBoxResourceLoader.init(getApplicationContext());
-                              File tmp = new File(f.getPath() + ".dec");
-                              PDDocument d = PDDocument.load(f, pw, MemoryUsageSetting.setupMixed(20L * 1024 * 1024).setTempDir(getCacheDir()));
-                              try {
-                                  d.setAllSecurityToBeRemoved(true);
-                                  d.save(tmp);
-                              } finally {
-                                  d.close();
-                              }
-                              if (!tmp.renameTo(f)) {
-                                  copy(new FileInputStream(tmp), f);
-                                  tmp.delete();
-                              }
-                              runOnUiThread(new Runnable() {
-                                  public void run() {
-                                      if (!isFinishing()) view.open(f, doc, ReaderActivity.this);
-                                  }
-                              });
-                          } catch (final Throwable t) {
-                              final boolean wrong = t.getClass().getSimpleName().contains("InvalidPassword");
-                              runOnUiThread(new Runnable() {
-                                  public void run() {
-                                      if (isFinishing()) return;
-                                      if (wrong) {
-                                          askPass(true);
-                                      } else {
-                                          Toast.makeText(ReaderActivity.this, "ফাইল খোলা যায়নি", Toast.LENGTH_LONG).show();
-                                          finish();
-                                      }
-                                  }
-                              });
-                          }
-                      }
-                  }).start();
-              }
-
-              void save() {
-                  if (doc != null && view != null) {
-                      view.sync();
-                      Store.save(this, doc);
-                  }
-              }
-
-              void toggleMark() {
-                  if (doc == null || pages == 0) return;
-                  int p = view.current();
-                  if (doc.marks.contains(p)) doc.marks.remove(Integer.valueOf(p));
-                  else doc.marks.add(p);
-                  bmBtn.setTextColor(doc.marks.contains(p) ? GOLD : Color.WHITE);
-                  save();
-              }
-
-              void markList() {
-                  if (doc == null) return;
-                  final ArrayList<Integer> m = new ArrayList<>(doc.marks);
-                  if (m.isEmpty()) {
-                      Toast.makeText(this, "কোনো বুকমার্ক নেই", Toast.LENGTH_SHORT).show();
-                      return;
-                  }
-                  Collections.sort(m);
-                  String[] it = new String[m.size()];
-                  for (int i = 0; i < it.length; i++) it[i] = "পৃষ্ঠা " + (m.get(i) + 1);
-                  new AlertDialog.Builder(this).setTitle("বুকমার্ক").setItems(it, new android.content.DialogInterface.OnClickListener() {
-                      public void onClick(android.content.DialogInterface d, int w) {
-                          view.go(m.get(w));
-                      }
-                  }).show();
-              }
-
-              void modeDialog() {
-                  new AlertDialog.Builder(this).setTitle("রিডিং মোড").setItems(PdfView.MODES, new android.content.DialogInterface.OnClickListener() {
-                      public void onClick(android.content.DialogInterface d, int w) {
-                          view.setTheme(w);
-                          if (doc != null) {
-                              doc.mode = w;
-                              save();
-                          }
-                      }
-                  }).show();
-              }
-
-              void goDialog() {
-                  if (doc == null || pages == 0) return;
-                  final EditText et = new EditText(this);
-                  et.setInputType(InputType.TYPE_CLASS_NUMBER);
-                  new AlertDialog.Builder(this).setTitle("পৃষ্ঠা নম্বর (1 - " + pages + ")").setView(et)
-                          .setPositiveButton("যান", new android.content.DialogInterface.OnClickListener() {
-                              public void onClick(android.content.DialogInterface d, int w) {
-                                  try {
-                                      int p = Integer.parseInt(et.getText().toString().trim());
-                                      view.go(Math.max(1, Math.min(pages, p)) - 1);
-                                  } catch (Exception e) {
-                                  }
-                              }
-                          }).setNegativeButton("বাতিল", null).show();
-              }
-
-              @Override
-              public void onReady(int n) {
-                  pb.setVisibility(View.GONE);
-                  pages = n;
-                  doc.pages = n;
-                  view.setPen(color, widthIdx);
-                  pageTv.setText("1 / " + n);
-                  save();
-              }
-
-              @Override
-              public void onFail(String m) {
-                  if ("PASSWORD".equals(m) && curPdf != null) {
-                      askPass(false);
-                      return;
-                  }
-                  Toast.makeText(this, m, Toast.LENGTH_LONG).show();
-                  finish();
-              }
-
-              @Override
-              public void onPage(int p) {
-                  pageTv.setText((p + 1) + " / " + pages);
-                  bmBtn.setTextColor(doc != null && doc.marks.contains(p) ? GOLD : Color.WHITE);
-              }
-
-              @Override
-              public void onTap() {
-                  int v = topBar.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE;
-                  topBar.setVisibility(v);
-                  bottom.setVisibility(v);
-              }
-
-              @Override
-              public void onText(final int page, final float x, final float y, final Store.Txt hit) {
-                  final EditText et = new EditText(this);
-                  et.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-                  if (hit != null) et.setText(hit.t);
-                  AlertDialog.Builder b = new AlertDialog.Builder(this).setTitle("লেখা").setView(et)
-                          .setPositiveButton("ঠিক আছে", new android.content.DialogInterface.OnClickListener() {
-                              public void onClick(android.content.DialogInterface d, int w) {
-                                  String t = et.getText().toString();
-                                  if (hit == null) view.addText(page, x, y, t);
-                                  else view.editText(hit, t);
-                              }
-                          }).setNegativeButton("বাতিল", null);
-                  if (hit != null) {
-                      b.setNeutralButton("মুছুন", new android.content.DialogInterface.OnClickListener() {
-                          public void onClick(android.content.DialogInterface d, int w) {
-                              view.editText(hit, "");
-                          }
-                      });
-                  }
-                  b.show();
-              }
-
-              @Override
-              public void onChanged() {
-                  h.removeCallbacks(saver);
-                  h.postDelayed(saver, 1500);
-              }
-
-              @Override
-              protected void onPause() {
-                  super.onPause();
-                  save();
-              }
-
-              @Override
-              public void onLowMemory() {
-                  super.onLowMemory();
-                  view.trim();
-              }
-
-              @Override
-              protected void onDestroy() {
-                  super.onDestroy();
-                  h.removeCallbacks(saver);
-                  view.destroy();
-              }
+            }
           }
           EOF
-
-          cat > app/src/main/java/com/awal/pdfreader/MainActivity.java << 'EOF'
-          package com.awal.pdfreader;
+          cat > app/src/main/java/com/awal/launcher/SettingsActivity.java << 'EOF'
+          package com.awal.launcher;
 
           import android.app.Activity;
           import android.app.AlertDialog;
-          import android.content.DialogInterface;
           import android.content.Intent;
+          import android.content.SharedPreferences;
+          import android.graphics.Color;
+          import android.graphics.Typeface;
+          import android.graphics.drawable.GradientDrawable;
           import android.net.Uri;
           import android.os.Bundle;
+          import android.provider.Settings;
           import android.view.Gravity;
           import android.view.View;
-          import android.view.ViewGroup;
-          import android.widget.AdapterView;
-          import android.widget.BaseAdapter;
+          import android.widget.EditText;
+          import android.widget.FrameLayout;
           import android.widget.ImageView;
           import android.widget.LinearLayout;
-          import android.widget.ListView;
+          import android.widget.ScrollView;
+          import android.widget.SeekBar;
+          import android.widget.Switch;
           import android.widget.TextView;
           import java.util.ArrayList;
+          import java.util.Collections;
+          import java.util.List;
+          import java.util.Set;
 
-          public class MainActivity extends Activity {
-              ListView list;
-              BaseAdapter ad;
-              ArrayList<Store.Entry> items = new ArrayList<>();
+          public class SettingsActivity extends Activity {
+            LinearLayout box;
+            SharedPreferences s;
+            WallView wv;
+            TextView cityBtn;
 
-              int dp(int v) {
-                  return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
-              }
+            @Override protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              s = Util.sp(this);
+              getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+              FrameLayout root = new FrameLayout(this);
+              wv = new WallView(this);
+              root.addView(wv, new FrameLayout.LayoutParams(-1, -1));
+              ScrollView sv = new ScrollView(this);
+              sv.setFitsSystemWindows(true);
+              box = new LinearLayout(this);
+              box.setOrientation(LinearLayout.VERTICAL);
+              int p = Util.dpi(this, 14);
+              box.setPadding(p, p, p, p);
+              sv.addView(box);
+              root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
+              setContentView(root);
+              build();
+            }
 
-              @Override
-              protected void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  getWindow().setStatusBarColor(0xFF1F2A3C);
-                  LinearLayout root = new LinearLayout(this);
-                  root.setOrientation(LinearLayout.VERTICAL);
-                  root.setBackgroundColor(0xFFF4F6FA);
+            LinearLayout.LayoutParams lp() {
+              LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(-1, -2);
+              q.setMargins(0, 0, 0, Util.dpi(this, 8));
+              return q;
+            }
 
-                  LinearLayout head = new LinearLayout(this);
-                  head.setOrientation(LinearLayout.HORIZONTAL);
-                  head.setGravity(Gravity.CENTER_VERTICAL);
-                  head.setBackgroundColor(0xFF1F2A3C);
-                  head.setPadding(dp(16), dp(16), dp(16), dp(16));
-                  ImageView logo = new ImageView(this);
-                  logo.setImageResource(R.drawable.ic_launcher);
-                  head.addView(logo, new LinearLayout.LayoutParams(dp(56), dp(56)));
-                  LinearLayout names = new LinearLayout(this);
-                  names.setOrientation(LinearLayout.VERTICAL);
-                  names.setPadding(dp(14), 0, 0, 0);
-                  TextView name = new TextView(this);
-                  name.setText("Awal PDF Reader");
-                  name.setTextColor(0xFFFFFFFF);
-                  name.setTextSize(20);
-                  name.setTypeface(null, android.graphics.Typeface.BOLD);
-                  TextView sub = new TextView(this);
-                  sub.setText("অফলাইন PDF ও Word রিডার");
-                  sub.setTextColor(0xFFBBD3FA);
-                  sub.setTextSize(13);
-                  names.addView(name);
-                  names.addView(sub);
-                  head.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                  root.addView(head, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            void head(String t) {
+              TextView v = new TextView(this);
+              v.setText(t);
+              v.setTextColor(Color.WHITE);
+              v.setTextSize(13);
+              v.setTypeface(null, Typeface.BOLD);
+              v.setPadding(Util.dpi(this, 6), Util.dpi(this, 14), 0, Util.dpi(this, 6));
+              box.addView(v);
+            }
 
-                  TextView open = new TextView(this);
-                  open.setText("ফাইল খুলুন");
-                  open.setTextColor(0xFFFFFFFF);
-                  open.setTextSize(16);
-                  open.setGravity(Gravity.CENTER);
-                  open.setBackgroundColor(0xFF1F6FEB);
-                  open.setOnClickListener(new View.OnClickListener() {
-                      public void onClick(View v) {
-                          pick();
-                      }
+            TextView btn(String t, View.OnClickListener c) {
+              TextView v = new TextView(this);
+              v.setText(t);
+              v.setTextColor(Color.WHITE);
+              v.setTextSize(15);
+              int p = Util.dpi(this, 14);
+              v.setPadding(p, p, p, p);
+              v.setBackground(Util.dark(this, 14));
+              if (c != null) v.setOnClickListener(c);
+              box.addView(v, lp());
+              return v;
+            }
+
+            void sw(String t, final String k, boolean def) {
+              Switch w = new Switch(this);
+              w.setText(t);
+              w.setTextColor(Color.WHITE);
+              w.setTextSize(15);
+              int p = Util.dpi(this, 14);
+              w.setPadding(p, p, p, p);
+              w.setBackground(Util.dark(this, 14));
+              w.setChecked(s.getBoolean(k, def));
+              w.setOnCheckedChangeListener((v, on) -> s.edit().putBoolean(k, on).apply());
+              box.addView(w, lp());
+            }
+
+            void seek(final String t, final String k, final int min, int max, int def) {
+              LinearLayout l = new LinearLayout(this);
+              l.setOrientation(LinearLayout.VERTICAL);
+              int p = Util.dpi(this, 14);
+              l.setPadding(p, p, p, p);
+              l.setBackground(Util.dark(this, 14));
+              final TextView tv = new TextView(this);
+              tv.setTextColor(Color.WHITE);
+              tv.setTextSize(15);
+              tv.setText(t + ": " + s.getInt(k, def));
+              SeekBar sb = new SeekBar(this);
+              sb.setMax(max - min);
+              sb.setProgress(s.getInt(k, def) - min);
+              sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar, int v, boolean user) {
+                  s.edit().putInt(k, v + min).apply();
+                  tv.setText(t + ": " + (v + min));
+                }
+                @Override public void onStartTrackingTouch(SeekBar bar) {}
+                @Override public void onStopTrackingTouch(SeekBar bar) {}
+              });
+              l.addView(tv);
+              l.addView(sb);
+              box.addView(l, lp());
+            }
+
+            void choice(final String t, final String k, final String[] o, int def) {
+              final TextView v = btn(t + ": " + o[s.getInt(k, def)], null);
+              v.setOnClickListener(x -> new AlertDialog.Builder(this).setTitle(t).setItems(o, (d, w) -> {
+                s.edit().putInt(k, w).apply();
+                v.setText(t + ": " + o[w]);
+                wv.invalidate();
+              }).show());
+            }
+
+            void city() {
+              final EditText e = new EditText(this);
+              e.setSingleLine(true);
+              e.setText(s.getString("city", "Chittagong"));
+              new AlertDialog.Builder(this).setTitle("City for weather").setView(Util.wrap(this, e))
+                .setPositiveButton("Save", (d, w) -> {
+                  String c = e.getText().toString().trim();
+                  if (c.length() == 0) return;
+                  s.edit().putString("city", c).apply();
+                  cityBtn.setText("City: " + c);
+                  upd();
+                }).setNegativeButton("Cancel", null).show();
+            }
+
+            void upd() {
+              Util.toast(this, "Updating weather...");
+              Util.fetchWeather(this, ok -> Util.toast(this, ok ? "Weather updated" : "Failed. Check city or internet"));
+            }
+
+            void colors() {
+              LinearLayout g = new LinearLayout(this);
+              g.setOrientation(LinearLayout.VERTICAL);
+              int p = Util.dpi(this, 12), z = Util.dpi(this, 40), mg = Util.dpi(this, 4);
+              g.setPadding(p, p, p, p);
+              final AlertDialog[] dg = new AlertDialog[1];
+              for (int r = 0; r < 6; r++) {
+                LinearLayout row = new LinearLayout(this);
+                row.setGravity(Gravity.CENTER);
+                for (int c = 0; c < 6; c++) {
+                  final int idx = r * 6 + c;
+                  View sq = new View(this);
+                  GradientDrawable d = new GradientDrawable();
+                  d.setShape(GradientDrawable.OVAL);
+                  d.setColor(Util.PAL[idx]);
+                  sq.setBackground(d);
+                  sq.setOnClickListener(v -> {
+                    s.edit().putInt("wmode", 1).putInt("widx", idx).apply();
+                    wv.invalidate();
+                    dg[0].dismiss();
                   });
-                  LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
-                  olp.setMargins(dp(16), dp(16), dp(16), dp(8));
-                  root.addView(open, olp);
-
-                  TextView rec = new TextView(this);
-                  rec.setText("সাম্প্রতিক ফাইল");
-                  rec.setTextColor(0xFF55627A);
-                  rec.setTextSize(13);
-                  rec.setPadding(dp(16), dp(8), dp(16), dp(4));
-                  root.addView(rec);
-
-                  TextView empty = new TextView(this);
-                  empty.setText("এখনো কোনো ফাইল খোলা হয়নি");
-                  empty.setTextColor(0xFF8892A6);
-                  empty.setGravity(Gravity.CENTER);
-                  list = new ListView(this);
-                  ad = new BaseAdapter() {
-                      public int getCount() {
-                          return items.size();
-                      }
-
-                      public Object getItem(int i) {
-                          return items.get(i);
-                      }
-
-                      public long getItemId(int i) {
-                          return i;
-                      }
-
-                      public View getView(int i, View v, ViewGroup p) {
-                          TextView t = v instanceof TextView ? (TextView) v : new TextView(MainActivity.this);
-                          Store.Entry e = items.get(i);
-                          t.setText(e.name + "\nপৃষ্ঠা " + (e.page + 1) + " / " + e.pages);
-                          t.setTextColor(0xFF1F2A3C);
-                          t.setTextSize(15);
-                          t.setPadding(dp(16), dp(12), dp(16), dp(12));
-                          return t;
-                      }
-                  };
-                  list.setAdapter(ad);
-                  list.setEmptyView(empty);
-                  list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
-                      public void onItemClick(AdapterView<?> p, View v, int i, long id) {
-                          Store.Entry e = items.get(i);
-                          Intent it = new Intent(MainActivity.this, ReaderActivity.class);
-                          it.setData(Uri.parse(e.uri == null ? "" : e.uri));
-                          it.putExtra("key", e.key);
-                          it.putExtra("name", e.name);
-                          it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                          startActivity(it);
-                      }
-                  });
-                  list.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
-                      public boolean onItemLongClick(AdapterView<?> p, View v, int i, long id) {
-                          final Store.Entry e = items.get(i);
-                          new AlertDialog.Builder(MainActivity.this).setTitle(e.name).setMessage("এই ফাইলের সংরক্ষিত ডেটা মুছবেন?")
-                                  .setPositiveButton("মুছুন", new DialogInterface.OnClickListener() {
-                                      public void onClick(DialogInterface d, int w) {
-                                          Store.delete(MainActivity.this, e.key);
-                                          refresh();
-                                      }
-                                  }).setNegativeButton("বাতিল", null).show();
-                          return true;
-                      }
-                  });
-                  root.addView(empty, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-                  root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-
-                  TextView about = new TextView(this);
-                  about.setText("Creator: Mohammod Abdul Awal\nStudent: Department of English, National University\nMail: awal.sorkar.144@gmail.com");
-                  about.setTextColor(0xFF55627A);
-                  about.setTextSize(12);
-                  about.setGravity(Gravity.CENTER);
-                  about.setBackgroundColor(0xFFE6EBF5);
-                  about.setPadding(dp(12), dp(10), dp(12), dp(10));
-                  root.addView(about, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                  setContentView(root);
+                  LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(z, z);
+                  q.setMargins(mg, mg, mg, mg);
+                  row.addView(sq, q);
+                }
+                g.addView(row);
               }
+              dg[0] = new AlertDialog.Builder(this).setTitle("Pick color").setView(g).create();
+              dg[0].show();
+            }
 
-              @Override
-              protected void onResume() {
-                  super.onResume();
-                  refresh();
-              }
+            void nextColor() {
+              if (s.getInt("wmode", 0) == 1) s.edit().putInt("widx", s.getInt("widx", 0) + 1).apply();
+              else s.edit().putInt("woff", s.getInt("woff", 0) + 1).apply();
+              wv.invalidate();
+            }
 
-              void refresh() {
-                  items.clear();
-                  items.addAll(Store.list(this));
-                  ad.notifyDataSetChanged();
+            void resetSizes() {
+              SharedPreferences.Editor e = s.edit();
+              for (String k : new ArrayList<String>(s.getAll().keySet())) {
+                if (k.startsWith("sc_") || k.startsWith("lu_")) e.remove(k);
               }
+              e.apply();
+              Util.toast(this, "Icon sizes reset");
+            }
 
-              void pick() {
-                  Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                  i.addCategory(Intent.CATEGORY_OPENABLE);
-                  i.setType("*/*");
-                  i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
-                  i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
-                  startActivityForResult(i, 1);
-              }
+            void pick(final String name, final String title) {
+              Runnable go = () -> {
+                final List<Item> l = Util.apps(this, false);
+                Collections.sort(l, (a, b) -> a.label.compareToIgnoreCase(b.label));
+                final Set<String> cur = Util.set(this, name);
+                String[] n = new String[l.size()];
+                boolean[] ck = new boolean[l.size()];
+                for (int i = 0; i < n.length; i++) {
+                  n[i] = l.get(i).label;
+                  ck[i] = cur.contains(l.get(i).key);
+                }
+                new AlertDialog.Builder(this).setTitle(title)
+                  .setMultiChoiceItems(n, ck, (d, w, on) -> {
+                    String key = l.get(w).key;
+                    if (on) cur.add(key);
+                    else cur.remove(key);
+                  })
+                  .setPositiveButton("Save", (d, w) -> s.edit().putStringSet(name, cur).apply())
+                  .setNegativeButton("Cancel", null).show();
+              };
+              if (name.equals("locked") && !Util.hasPin(this)) Util.setPin(this, go);
+              else Util.auth(this, go);
+            }
 
-              @Override
-              protected void onActivityResult(int rc, int res, Intent d) {
-                  super.onActivityResult(rc, res, d);
-                  if (rc == 1 && res == RESULT_OK && d != null && d.getData() != null) {
-                      Uri u = d.getData();
-                      try {
-                          getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                      } catch (Exception e) {
-                      }
-                      Intent it = new Intent(this, ReaderActivity.class);
-                      it.setData(u);
-                      it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                      startActivity(it);
-                  }
-              }
+            void build() {
+              ImageView logo = new ImageView(this);
+              logo.setImageResource(R.mipmap.ic_launcher);
+              LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(Util.dpi(this, 72), Util.dpi(this, 72));
+              ll.gravity = Gravity.CENTER_HORIZONTAL;
+              box.addView(logo, ll);
+              TextView title = new TextView(this);
+              title.setText("Awal Launcher");
+              title.setTextColor(Color.WHITE);
+              title.setTextSize(22);
+              title.setTypeface(null, Typeface.BOLD);
+              title.setGravity(Gravity.CENTER);
+              box.addView(title, lp());
+
+              btn("Make default launcher", v -> {
+                try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
+                catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+              });
+
+              head("WEATHER");
+              cityBtn = btn("City: " + s.getString("city", "Chittagong"), v -> city());
+              btn("Update weather now", v -> upd());
+              sw("Show Fahrenheit", "fahr", false);
+
+              head("CLOCK AND CALENDAR");
+              sw("24-hour clock", "h24", false);
+              choice("Week starts on", "wstart", new String[]{"Saturday", "Sunday", "Monday"}, 0);
+
+              head("WALLPAPER AND GLASS");
+              choice("Wallpaper mode", "wmode", new String[]{"Auto (changes daily)", "Fixed color"}, 0);
+              btn("Pick fixed color (36)", v -> colors());
+              btn("Next color now", v -> nextColor());
+              choice("Wallpaper style", "wstyle", new String[]{"Auto", "Linear", "Radial", "Blobs"}, 0);
+              seek("Glass opacity", "glass", 5, 80, 28);
+
+              head("DIAL AND ICONS");
+              sw("Icons grow with use, shrink when idle", "grow", true);
+              seek("Icon size %", "isz", 70, 110, 100);
+              sw("Haptic feedback", "haptic", true);
+              btn("Reset icon sizes", v -> resetSizes());
+
+              head("SECURITY");
+              btn(Util.hasPin(this) ? "Change PIN" : "Set PIN", v -> {
+                if (Util.hasPin(this)) Util.auth(this, () -> Util.setPin(this, null));
+                else Util.setPin(this, null);
+              });
+              btn("Remove PIN", v -> {
+                if (!Util.hasPin(this)) return;
+                Util.auth(this, () -> {
+                  s.edit().remove("pin").putBoolean("bio", false).apply();
+                  Util.toast(this, "PIN removed");
+                });
+              });
+              sw("Fingerprint unlock (needs PIN)", "bio", false);
+              sw("Protect Settings with PIN", "lockset", false);
+              sw("Show lock badge on icons", "badge", true);
+              btn("Locked apps", v -> pick("locked", "Locked apps"));
+              btn("Hidden apps", v -> pick("hidden", "Hidden apps"));
+
+              head("RESET");
+              btn("Reset all settings", v -> new AlertDialog.Builder(this).setTitle("Reset everything?")
+                .setPositiveButton("Reset", (d, w) -> Util.auth(this, () -> {
+                  s.edit().clear().apply();
+                  recreate();
+                })).setNegativeButton("Cancel", null).show());
+
+              head("ABOUT");
+              btn("Creator: Mohammod Abdul Awal\nStudent: Department of English, National University\nMail: awal.sorkar.144@gmail.com", v -> {
+                try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:awal.sorkar.144@gmail.com"))); }
+                catch (Exception e) {}
+              });
+            }
           }
           EOF
-      - name: Gradle wrapper
+
+      - name: Download gradle wrapper
         run: |
-          if ! (curl -fsSL -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.5.0/gradlew && curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.5.0/gradle/wrapper/gradle-wrapper.jar); then
-            curl -fsSL -o gradle-dist.zip https://services.gradle.org/distributions/gradle-8.5-bin.zip
-            unzip -q gradle-dist.zip
-            ./gradle-8.5/bin/gradle wrapper --gradle-version 8.5
-          fi
+          curl -fsSL --retry 3 -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradle/wrapper/gradle-wrapper.jar
+          curl -fsSL --retry 3 -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradlew
           chmod +x gradlew
-      - name: Build debug APK
+
+      - name: Build APK
         run: ./gradlew assembleDebug --stacktrace
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: Awal-PDF-Reader-APK
+          name: AwalLauncher-APK
           path: app/build/outputs/apk/debug/app-debug.apk
