@@ -1,1600 +1,595 @@
-name: Build Awal Launcher APK
-
-on:
-  push:
-  workflow_dispatch:
-
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
-      - name: Accept Android licenses
+      - name: Create project
         run: |
-          mkdir -p "$ANDROID_HOME/licenses"
-          echo "24333f8a63b6825ea9c5514f83c2829b004d1fee" >> "$ANDROID_HOME/licenses/android-sdk-license"
-          echo "d56f5187479451eabf01fb78af6dfcb131a6481e" >> "$ANDROID_HOME/licenses/android-sdk-license"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          mkdir -p app/src/main/java/com/awal/camera app/src/main/res/drawable gradle/wrapper
 
-      - name: Create gradle files
-        run: |
-          mkdir -p gradle/wrapper app/src/main/java/com/awal/launcher app/src/main/res/values app/src/main/res/drawable app/src/main/res/mipmap-anydpi-v26
-          cat > settings.gradle << 'EOF'
-          pluginManagement {
-            repositories {
-              google()
-              mavenCentral()
-              gradlePluginPortal()
-            }
-          }
-          dependencyResolutionManagement {
-            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-            repositories {
-              google()
-              mavenCentral()
-            }
-          }
-          rootProject.name = 'AwalLauncher'
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "AwalCamera"
           include ':app'
           EOF
-          cat > build.gradle << 'EOF'
-          plugins {
-            id 'com.android.application' version '8.1.4' apply false
-          }
-          EOF
-          cat > gradle.properties << 'EOF'
-          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
-          android.useAndroidX=false
-          android.nonTransitiveRClass=true
-          EOF
-          cat > app/build.gradle << 'EOF'
-          plugins {
-            id 'com.android.application'
-          }
-          android {
-            namespace 'com.awal.launcher'
-            compileSdk 34
-            defaultConfig {
-              applicationId 'com.awal.launcher'
-              minSdk 26
-              targetSdk 34
-              versionCode 1
-              versionName '1.0'
-            }
-            compileOptions {
-              sourceCompatibility JavaVersion.VERSION_17
-              targetCompatibility JavaVersion.VERSION_17
-            }
-          }
-          tasks.withType(JavaCompile) {
-            options.encoding = 'UTF-8'
-          }
-          EOF
-          cat > gradle/wrapper/gradle-wrapper.properties << 'EOF'
-          distributionBase=GRADLE_USER_HOME
-          distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.2-bin.zip
-          zipStoreBase=GRADLE_USER_HOME
-          zipStorePath=wrapper/dists
+
+          cat > build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' apply false }
           EOF
 
-      - name: Create manifest and resources
-        run: |
-          cat > app/src/main/AndroidManifest.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2048m
+          EOF
+
+          cat > gradle/wrapper/gradle-wrapper.properties <<'EOF'
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
+          EOF
+
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+              namespace 'com.awal.camera'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.awal.camera'
+                  minSdk 29
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+              androidResources { noCompress 'tflite' }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+          dependencies { implementation 'org.tensorflow:tensorflow-lite:2.16.1' }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <uses-permission android:name="android.permission.INTERNET"/>
-            <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
-            <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
-            <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
-            <queries>
-              <intent>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-              </intent>
-            </queries>
-            <application
-              android:label="Awal Launcher"
-              android:icon="@mipmap/ic_launcher"
-              android:roundIcon="@mipmap/ic_launcher"
-              android:theme="@style/AppTheme"
-              android:allowBackup="false"
-              android:supportsRtl="true">
-              <activity
-                android:name=".MainActivity"
-                android:exported="true"
-                android:launchMode="singleTask"
-                android:stateNotNeeded="true"
-                android:screenOrientation="portrait"
-                android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
-                <intent-filter>
-                  <action android:name="android.intent.action.MAIN"/>
-                  <category android:name="android.intent.category.HOME"/>
-                  <category android:name="android.intent.category.DEFAULT"/>
-                </intent-filter>
-                <intent-filter>
-                  <action android:name="android.intent.action.MAIN"/>
-                  <category android:name="android.intent.category.LAUNCHER"/>
-                </intent-filter>
-              </activity>
-              <activity
-                android:name=".SettingsActivity"
-                android:exported="false"
-                android:screenOrientation="portrait"/>
-              <activity
-                android:name=".PinActivity"
-                android:exported="true"
-                android:theme="@android:style/Theme.Translucent.NoTitleBar">
-                <intent-filter>
-                  <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT"/>
-                  <category android:name="android.intent.category.DEFAULT"/>
-                </intent-filter>
-              </activity>
-            </application>
+              <uses-permission android:name="android.permission.CAMERA"/>
+              <uses-feature android:name="android.hardware.camera"/>
+              <application android:label="Awal Camera" android:icon="@drawable/logo" android:largeHeap="true"
+                  android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+                  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN"/>
+                          <category android:name="android.intent.category.LAUNCHER"/>
+                      </intent-filter>
+                  </activity>
+                  <activity android:name=".GalleryActivity"/>
+              </application>
           </manifest>
           EOF
-          cat > app/src/main/res/values/styles.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-            <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
-              <item name="android:windowBackground">@android:color/black</item>
-              <item name="android:statusBarColor">@android:color/transparent</item>
-              <item name="android:navigationBarColor">@android:color/transparent</item>
-            </style>
-          </resources>
-          EOF
-          cat > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-            <background android:drawable="@drawable/ic_bg"/>
-            <foreground android:drawable="@drawable/ic_fg"/>
-          </adaptive-icon>
-          EOF
-          cat > app/src/main/res/drawable/ic_bg.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-            android:width="108dp"
-            android:height="108dp"
-            android:viewportWidth="108"
-            android:viewportHeight="108">
-            <path android:fillColor="#FF4527A0" android:pathData="M0,0h108v108h-108z"/>
-            <path android:fillColor="#FF00B8D4" android:fillAlpha="0.55" android:pathData="M0,108L108,0L108,108Z"/>
-          </vector>
-          EOF
-          cat > app/src/main/res/drawable/ic_fg.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-            android:width="108dp"
-            android:height="108dp"
-            android:viewportWidth="108"
-            android:viewportHeight="108">
-            <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:fillColor="#00000000" android:pathData="M54,30A24,24 0 1,1 54,78A24,24 0 1,1 54,30Z"/>
-            <path android:fillColor="#FFFFFFFF" android:pathData="M45,54a9,9 0 1,0 18,0a9,9 0 1,0 -18,0"/>
-            <path android:fillColor="#FFFFFFFF" android:pathData="M73,54a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
-            <path android:fillColor="#FFFFFFFF" android:pathData="M61,74.78a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
-            <path android:fillColor="#FFFFFFFF" android:pathData="M37,74.78a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
-            <path android:fillColor="#FFFFFFFF" android:pathData="M25,54a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
-            <path android:fillColor="#FFFFFFFF" android:pathData="M37,33.22a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
-            <path android:fillColor="#FFFFFFFF" android:pathData="M61,33.22a5,5 0 1,0 10,0a5,5 0 1,0 -10,0"/>
+
+          cat > app/src/main/res/drawable/logo.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#111111" android:pathData="M0,0h108v108h-108z"/>
+              <path android:fillColor="#FFC107" android:pathData="M24,38h16l6,-8h16l6,8h16v40h-60z"/>
+              <path android:fillColor="#111111" android:pathData="M54,44a13,13 0 1,0 0.1,0z"/>
           </vector>
           EOF
 
-      - name: Create Item and Util
-        run: |
-          cat > app/src/main/java/com/awal/launcher/Item.java << 'EOF'
-          package com.awal.launcher;
+          cat > app/src/main/java/com/awal/camera/MainActivity.java <<'EOF'
+          package com.awal.camera;
 
-          import android.content.pm.ShortcutInfo;
-          import android.graphics.Bitmap;
-
-          public class Item {
-            public String key, pkg, cls, label, scId;
-            public Bitmap icon;
-            public ShortcutInfo sc;
-            public boolean shortcut, locked;
-            public float score = 1f, ang;
-            public int ring;
-          }
-          EOF
-          cat > app/src/main/java/com/awal/launcher/Util.java << 'EOF'
-          package com.awal.launcher;
-
+          import android.Manifest;
           import android.app.Activity;
           import android.app.AlertDialog;
-          import android.content.Context;
+          import android.content.ContentValues;
           import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.content.pm.LauncherApps;
           import android.content.pm.PackageManager;
-          import android.content.pm.ResolveInfo;
-          import android.content.pm.ShortcutInfo;
-          import android.graphics.Bitmap;
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.drawable.Drawable;
-          import android.graphics.drawable.GradientDrawable;
-          import android.os.Handler;
-          import android.os.Looper;
-          import android.os.Process;
-          import android.text.InputFilter;
-          import android.text.InputType;
-          import android.view.Gravity;
-          import android.view.View;
-          import android.view.WindowManager;
-          import android.widget.EditText;
-          import android.widget.LinearLayout;
-          import android.widget.Toast;
-          import org.json.JSONArray;
-          import org.json.JSONObject;
-          import java.io.BufferedReader;
-          import java.io.InputStreamReader;
-          import java.net.HttpURLConnection;
-          import java.net.URL;
-          import java.net.URLEncoder;
-          import java.security.MessageDigest;
-          import java.util.ArrayList;
-          import java.util.Calendar;
-          import java.util.Collections;
-          import java.util.Comparator;
-          import java.util.HashSet;
-          import java.util.List;
-          import java.util.Map;
-          import java.util.Set;
-          import java.util.concurrent.ConcurrentHashMap;
-
-          public class Util {
-            public static final int[] PAL = {
-              0xFF6A11CB, 0xFF2575FC, 0xFFE53935, 0xFFFF6F00, 0xFF00897B, 0xFF43A047,
-              0xFFD81B60, 0xFF3949AB, 0xFF00ACC1, 0xFF8E24AA, 0xFFF4511E, 0xFF1E88E5,
-              0xFF689F38, 0xFFC2185B, 0xFF5E35B1, 0xFF039BE5, 0xFFFB8C00, 0xFF00796B,
-              0xFFAD1457, 0xFF283593, 0xFFEF5350, 0xFF26A69A, 0xFFAB47BC, 0xFF5C6BC0,
-              0xFFFFA726, 0xFF29B6F6, 0xFF9CCC65, 0xFFEC407A, 0xFF7E57C2, 0xFF26C6DA,
-              0xFFFF7043, 0xFF66BB6A, 0xFF3F51B5, 0xFFAFB42B, 0xFF0D47A1, 0xFFB71C1C
-            };
-            public static final ConcurrentHashMap<String, Bitmap> IC = new ConcurrentHashMap<String, Bitmap>();
-
-            public interface CB { void done(boolean ok); }
-
-            public static SharedPreferences sp(Context c) { return c.getSharedPreferences("awal", 0); }
-            public static float dp(Context c, float v) { return v * c.getResources().getDisplayMetrics().density; }
-            public static int dpi(Context c, float v) { return Math.round(dp(c, v)); }
-            public static void toast(Context c, String s) { Toast.makeText(c, s, Toast.LENGTH_SHORT).show(); }
-
-            public static int wallIdx(Context c) {
-              SharedPreferences s = sp(c);
-              int n = PAL.length;
-              if (s.getInt("wmode", 0) == 1) return ((s.getInt("widx", 0) % n) + n) % n;
-              Calendar k = Calendar.getInstance();
-              int d = k.get(Calendar.YEAR) * 366 + k.get(Calendar.DAY_OF_YEAR) + s.getInt("woff", 0);
-              return d % n;
-            }
-
-            public static int wallStyle(Context c, int i) {
-              int st = sp(c).getInt("wstyle", 0);
-              return st == 0 ? i % 3 : st - 1;
-            }
-
-            public static GradientDrawable glass(Context c, float r) {
-              GradientDrawable g = new GradientDrawable();
-              g.setColor(Color.argb(Math.min(255, (int) (sp(c).getInt("glass", 28) * 2.55f)), 255, 255, 255));
-              g.setCornerRadius(dp(c, r));
-              g.setStroke(Math.max(1, dpi(c, 1)), Color.argb(120, 255, 255, 255));
-              return g;
-            }
-
-            public static GradientDrawable dark(Context c, float r) {
-              GradientDrawable g = new GradientDrawable();
-              g.setColor(Color.argb(190, 20, 20, 40));
-              g.setCornerRadius(dp(c, r));
-              g.setStroke(Math.max(1, dpi(c, 1)), Color.argb(100, 255, 255, 255));
-              return g;
-            }
-
-            public static Bitmap bmp(Drawable d) {
-              Bitmap b = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888);
-              Canvas cv = new Canvas(b);
-              d.setBounds(0, 0, 128, 128);
-              d.draw(cv);
-              return b;
-            }
-
-            public static Set<String> set(Context c, String n) {
-              return new HashSet<String>(sp(c).getStringSet(n, new HashSet<String>()));
-            }
-
-            public static void toggle(Context c, String n, String k) {
-              Set<String> s = set(c, n);
-              if (!s.remove(k)) s.add(k);
-              sp(c).edit().putStringSet(n, s).apply();
-            }
-
-            public static String hash(String p) {
-              try {
-                MessageDigest m = MessageDigest.getInstance("SHA-256");
-                byte[] d = m.digest(("awal" + p).getBytes("UTF-8"));
-                StringBuilder sb = new StringBuilder();
-                for (byte b : d) sb.append(String.format("%02x", b));
-                return sb.toString();
-              } catch (Exception e) { return p; }
-            }
-
-            public static boolean hasPin(Context c) { return sp(c).getString("pin", "").length() > 0; }
-
-            static EditText pinField(Context c, String hint) {
-              EditText e = new EditText(c);
-              e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
-              e.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8)});
-              e.setHint(hint);
-              e.setGravity(Gravity.CENTER);
-              return e;
-            }
-
-            static LinearLayout wrap(Context c, View... v) {
-              LinearLayout l = new LinearLayout(c);
-              l.setOrientation(LinearLayout.VERTICAL);
-              int p = dpi(c, 20);
-              l.setPadding(p, p / 2, p, 0);
-              for (View x : v) l.addView(x);
-              return l;
-            }
-
-            public static void pinDialog(final Activity a, final Runnable ok) {
-              long now = System.currentTimeMillis(), lu = sp(a).getLong("lockUntil", 0);
-              if (now < lu) { toast(a, "Locked. Try in " + ((lu - now) / 1000 + 1) + "s"); return; }
-              final EditText e = pinField(a, "PIN");
-              AlertDialog dg = new AlertDialog.Builder(a).setTitle("Enter PIN").setView(wrap(a, e))
-                .setPositiveButton("OK", (d, w) -> {
-                  SharedPreferences s = sp(a);
-                  if (hash(e.getText().toString()).equals(s.getString("pin", ""))) {
-                    s.edit().putInt("fails", 0).apply();
-                    ok.run();
-                  } else {
-                    int f = s.getInt("fails", 0) + 1;
-                    SharedPreferences.Editor ed = s.edit().putInt("fails", f);
-                    if (f >= 5) ed.putLong("lockUntil", System.currentTimeMillis() + 30000L * (f - 4));
-                    ed.apply();
-                    toast(a, "Wrong PIN");
-                  }
-                }).setNegativeButton("Cancel", null).create();
-              dg.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
-              dg.show();
-            }
-
-            public static void setPin(final Activity a, final Runnable done) {
-              final EditText x = pinField(a, "New PIN (4-8 digits)");
-              final EditText y = pinField(a, "Repeat PIN");
-              new AlertDialog.Builder(a).setTitle("Set PIN").setView(wrap(a, x, y))
-                .setPositiveButton("Save", (d, w) -> {
-                  String p = x.getText().toString();
-                  if (p.length() < 4 || !p.equals(y.getText().toString())) { toast(a, "PIN too short or mismatch"); return; }
-                  sp(a).edit().putString("pin", hash(p)).putInt("fails", 0).apply();
-                  toast(a, "PIN saved");
-                  if (done != null) done.run();
-                }).setNegativeButton("Cancel", null).show();
-            }
-
-            static void bio(final Activity a, final Runnable ok) {
-              final boolean[] f = {false};
-              final Runnable fb = () -> { if (!f[0]) { f[0] = true; pinDialog(a, ok); } };
-              try {
-                android.hardware.biometrics.BiometricPrompt p = new android.hardware.biometrics.BiometricPrompt.Builder(a)
-                  .setTitle("Unlock")
-                  .setNegativeButton("Use PIN", a.getMainExecutor(), (d, w) -> fb.run())
-                  .build();
-                p.authenticate(new android.os.CancellationSignal(), a.getMainExecutor(), new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
-                  @Override public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) {
-                    if (!f[0]) { f[0] = true; ok.run(); }
-                  }
-                  @Override public void onAuthenticationError(int code, CharSequence m) { fb.run(); }
-                });
-              } catch (Throwable t) { fb.run(); }
-            }
-
-            public static void auth(Activity a, Runnable ok) {
-              if (!hasPin(a)) { ok.run(); return; }
-              if (sp(a).getBoolean("bio", false) && android.os.Build.VERSION.SDK_INT >= 28) bio(a, ok);
-              else pinDialog(a, ok);
-            }
-
-            public static List<Item> apps(Context c, boolean icons) {
-              PackageManager pm = c.getPackageManager();
-              Intent i = new Intent(Intent.ACTION_MAIN, null);
-              i.addCategory(Intent.CATEGORY_LAUNCHER);
-              List<ResolveInfo> l = pm.queryIntentActivities(i, 0);
-              List<Item> out = new ArrayList<Item>();
-              HashSet<String> seen = new HashSet<String>();
-              for (ResolveInfo r : l) {
-                String p = r.activityInfo.packageName;
-                if (p.equals(c.getPackageName()) || !seen.add(p)) continue;
-                Item it = new Item();
-                it.pkg = p;
-                it.cls = r.activityInfo.name;
-                it.key = p;
-                it.label = String.valueOf(r.loadLabel(pm));
-                if (icons) {
-                  Bitmap b = IC.get(p);
-                  if (b == null) {
-                    try { b = bmp(r.loadIcon(pm)); IC.put(p, b); } catch (Throwable t) {}
-                  }
-                  it.icon = b;
-                }
-                out.add(it);
-              }
-              return out;
-            }
-
-            public static List<Item> shortcuts(Context c) {
-              List<Item> out = new ArrayList<Item>();
-              try {
-                LauncherApps la = (LauncherApps) c.getSystemService(Context.LAUNCHER_APPS_SERVICE);
-                LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
-                q.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
-                List<ShortcutInfo> l = la.getShortcuts(q, Process.myUserHandle());
-                if (l == null) return out;
-                PackageManager pm = c.getPackageManager();
-                for (ShortcutInfo s : l) {
-                  if (!s.isEnabled()) continue;
-                  Item it = new Item();
-                  it.shortcut = true;
-                  it.sc = s;
-                  it.pkg = s.getPackage();
-                  it.scId = s.getId();
-                  it.key = "sc:" + it.pkg + ":" + it.scId;
-                  CharSequence lb = s.getShortLabel();
-                  it.label = lb == null ? "" : lb.toString();
-                  Drawable d = la.getShortcutIconDrawable(s, 0);
-                  if (d == null) {
-                    try { d = pm.getApplicationIcon(it.pkg); } catch (Throwable t) {}
-                  }
-                  if (d != null) it.icon = bmp(d);
-                  out.add(it);
-                }
-              } catch (Throwable t) {}
-              return out;
-            }
-
-            public static List<Item> all(Context c) {
-              SharedPreferences s = sp(c);
-              Set<String> hid = set(c, "hidden"), lk = set(c, "locked");
-              boolean grow = s.getBoolean("grow", true);
-              List<Item> out = new ArrayList<Item>();
-              for (Item it : apps(c, true)) if (!hid.contains(it.key)) out.add(it);
-              out.addAll(shortcuts(c));
-              long today = System.currentTimeMillis() / 86400000L;
-              SharedPreferences.Editor e = s.edit();
-              for (Item it : out) {
-                if (!s.contains("sc_" + it.key)) {
-                  e.putFloat("sc_" + it.key, 1f);
-                  e.putLong("lu_" + it.key, today);
-                }
-                it.score = grow ? Math.max(0.6f, Math.min(1.3f, s.getFloat("sc_" + it.key, 1f))) : 1f;
-                it.locked = lk.contains(it.key);
-              }
-              e.apply();
-              Collections.sort(out, new Comparator<Item>() {
-                @Override public int compare(Item a, Item b) {
-                  int r = Float.compare(b.score, a.score);
-                  return r != 0 ? r : a.label.compareToIgnoreCase(b.label);
-                }
-              });
-              return out;
-            }
-
-            public static void bump(Context c, String key) {
-              SharedPreferences s = sp(c);
-              float v = Math.min(1.3f, s.getFloat("sc_" + key, 1f) + 0.06f);
-              s.edit().putFloat("sc_" + key, v).putLong("lu_" + key, System.currentTimeMillis() / 86400000L).apply();
-            }
-
-            public static void decay(Context c) {
-              SharedPreferences s = sp(c);
-              long today = System.currentTimeMillis() / 86400000L, last = s.getLong("decayDay", today);
-              if (last >= today) {
-                if (!s.contains("decayDay")) s.edit().putLong("decayDay", today).apply();
-                return;
-              }
-              long el = Math.min(today - last, 30);
-              SharedPreferences.Editor e = s.edit();
-              if (s.getBoolean("grow", true)) {
-                for (Map.Entry<String, ?> en : s.getAll().entrySet()) {
-                  String k = en.getKey();
-                  if (k.startsWith("sc_") && en.getValue() instanceof Float && s.getLong("lu_" + k.substring(3), 0) < today) {
-                    e.putFloat(k, Math.max(0.6f, (Float) en.getValue() - 0.015f * el));
-                  }
-                }
-              }
-              e.putLong("decayDay", today).apply();
-            }
-
-            public static void launch(Context c, Item it) {
-              try {
-                if (it.shortcut) {
-                  LauncherApps la = (LauncherApps) c.getSystemService(Context.LAUNCHER_APPS_SERVICE);
-                  la.startShortcut(it.pkg, it.scId, null, null, Process.myUserHandle());
-                } else {
-                  Intent i = new Intent(Intent.ACTION_MAIN);
-                  i.addCategory(Intent.CATEGORY_LAUNCHER);
-                  i.setClassName(it.pkg, it.cls);
-                  i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-                  c.startActivity(i);
-                }
-                bump(c, it.key);
-              } catch (Throwable t) { toast(c, "Cannot open"); }
-            }
-
-            public static void unpin(Context c, Item it) {
-              try {
-                LauncherApps la = (LauncherApps) c.getSystemService(Context.LAUNCHER_APPS_SERVICE);
-                LauncherApps.ShortcutQuery q = new LauncherApps.ShortcutQuery();
-                q.setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED);
-                q.setPackage(it.pkg);
-                List<String> ids = new ArrayList<String>();
-                List<ShortcutInfo> l = la.getShortcuts(q, Process.myUserHandle());
-                if (l != null) for (ShortcutInfo s : l) if (!s.getId().equals(it.scId)) ids.add(s.getId());
-                la.pinShortcuts(it.pkg, ids, Process.myUserHandle());
-              } catch (Throwable t) {}
-            }
-
-            public static String wx(int c) {
-              if (c == 0) return "\u2600\uFE0F";
-              if (c <= 2) return "\uD83C\uDF24\uFE0F";
-              if (c == 3) return "\u2601\uFE0F";
-              if (c == 45 || c == 48) return "\uD83C\uDF2B\uFE0F";
-              if (c >= 51 && c <= 57) return "\uD83C\uDF26\uFE0F";
-              if (c >= 61 && c <= 67) return "\uD83C\uDF27\uFE0F";
-              if (c >= 71 && c <= 77) return "\u2744\uFE0F";
-              if (c >= 80 && c <= 82) return "\uD83C\uDF27\uFE0F";
-              if (c == 85 || c == 86) return "\u2744\uFE0F";
-              if (c >= 95) return "\u26C8\uFE0F";
-              return "\u2601\uFE0F";
-            }
-
-            public static String tmp(Context c, double v) {
-              if (sp(c).getBoolean("fahr", false)) v = v * 9 / 5 + 32;
-              return Math.round(v) + "\u00B0";
-            }
-
-            static String get(String u) throws Exception {
-              HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
-              c.setConnectTimeout(10000);
-              c.setReadTimeout(15000);
-              BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
-              StringBuilder b = new StringBuilder();
-              String l;
-              while ((l = r.readLine()) != null) b.append(l);
-              r.close();
-              c.disconnect();
-              return b.toString();
-            }
-
-            public static boolean wxStale(Context c) {
-              SharedPreferences s = sp(c);
-              long now = System.currentTimeMillis();
-              if (now - s.getLong("wxTry", 0) < 3600000L) return false;
-              return !s.contains("wx") || now - s.getLong("wxTime", 0) > 7 * 86400000L
-                || !s.getString("city", "Chittagong").equals(s.getString("wxCity", ""));
-            }
-
-            public static void fetchWeather(final Context c, final CB cb) {
-              final SharedPreferences s = sp(c);
-              s.edit().putLong("wxTry", System.currentTimeMillis()).apply();
-              new Thread(() -> {
-                boolean ok = false;
-                try {
-                  String city = s.getString("city", "Chittagong");
-                  JSONObject g = new JSONObject(get("https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=" + URLEncoder.encode(city, "UTF-8")));
-                  JSONObject r = g.getJSONArray("results").getJSONObject(0);
-                  String u = "https://api.open-meteo.com/v1/forecast?latitude=" + r.getDouble("latitude") + "&longitude=" + r.getDouble("longitude")
-                    + "&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=7";
-                  JSONObject f = new JSONObject(get(u)).getJSONObject("daily");
-                  JSONObject o = new JSONObject();
-                  JSONArray t = f.getJSONArray("time");
-                  o.put("t", t);
-                  o.put("c", f.getJSONArray("weather_code"));
-                  o.put("x", f.getJSONArray("temperature_2m_max"));
-                  o.put("n", f.getJSONArray("temperature_2m_min"));
-                  o.put("p", r.optString("name", city));
-                  s.edit().putString("wx", o.toString()).putLong("wxTime", System.currentTimeMillis()).putString("wxCity", city).apply();
-                  ok = true;
-                } catch (Exception e) {}
-                final boolean res = ok;
-                if (cb != null) new Handler(Looper.getMainLooper()).post(() -> cb.done(res));
-              }).start();
-            }
-          }
-          EOF
-
-      - name: Create views
-        run: |
-          cat > app/src/main/java/com/awal/launcher/WallView.java << 'EOF'
-          package com.awal.launcher;
-
-          import android.content.Context;
-          import android.graphics.Canvas;
-          import android.graphics.LinearGradient;
-          import android.graphics.Paint;
-          import android.graphics.RadialGradient;
-          import android.graphics.Shader;
-          import android.view.View;
-
-          public class WallView extends View {
-            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-
-            public WallView(Context c) { super(c); }
-
-            @Override protected void onDraw(Canvas cv) {
-              float w = getWidth(), h = getHeight();
-              if (w == 0) return;
-              Context x = getContext();
-              int i = Util.wallIdx(x), n = Util.PAL.length;
-              int c1 = Util.PAL[i], c2 = Util.PAL[(i + 9) % n], c3 = Util.PAL[(i + 19) % n];
-              int st = Util.wallStyle(x, i);
-              float big = Math.max(w, h);
-              if (st == 1) p.setShader(new RadialGradient(w * 0.3f, h * 0.25f, big * 0.95f, c2, c1, Shader.TileMode.CLAMP));
-              else p.setShader(new LinearGradient(0, 0, w * 0.8f, h, c1, c2, Shader.TileMode.CLAMP));
-              cv.drawRect(0, 0, w, h, p);
-              int z = c3 & 0x00FFFFFF;
-              if (st == 2) {
-                blob(cv, w * 0.2f, h * 0.2f, big * 0.55f, z | 0xAA000000, z);
-                blob(cv, w * 0.85f, h * 0.5f, big * 0.5f, z | 0xAA000000, z);
-                blob(cv, w * 0.3f, h * 0.85f, big * 0.6f, z | 0xAA000000, z);
-              } else {
-                blob(cv, w * 0.85f, h * 0.15f, big * 0.5f, z | 0x77000000, z);
-              }
-              p.setShader(new LinearGradient(0, 0, 0, h, 0x00000000, 0x66000000, Shader.TileMode.CLAMP));
-              cv.drawRect(0, 0, w, h, p);
-            }
-
-            void blob(Canvas cv, float x, float y, float r, int a, int z) {
-              p.setShader(new RadialGradient(x, y, r, a, z, Shader.TileMode.CLAMP));
-              cv.drawCircle(x, y, r, p);
-            }
-          }
-          EOF
-          cat > app/src/main/java/com/awal/launcher/DialView.java << 'EOF'
-          package com.awal.launcher;
-
-          import android.content.Context;
-          import android.graphics.Canvas;
-          import android.graphics.Color;
-          import android.graphics.Paint;
-          import android.graphics.Path;
-          import android.graphics.RectF;
-          import android.view.HapticFeedbackConstants;
-          import android.view.MotionEvent;
-          import android.view.View;
-          import android.view.ViewConfiguration;
-          import java.util.ArrayList;
-          import java.util.List;
-
-          public class DialView extends View {
-            public interface L {
-              void open(Item i);
-              void menu(Item i);
-              void hub();
-              void hubLong();
-            }
-
-            public L l;
-            List<Item> items = new ArrayList<Item>();
-            ArrayList<ArrayList<Item>> pages = new ArrayList<ArrayList<Item>>();
-            int page;
-            float rot, cx, cy, R, u, isz = 1f, dx, dy, last;
-            boolean moved, fired, hubHit, dirty = true;
-            Item pressed;
-            Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-            Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
-            Paint txt = new Paint(Paint.ANTI_ALIAS_FLAG);
-            Paint ic = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-            Path path = new Path();
-            RectF dst = new RectF();
-
-            Runnable lp = new Runnable() {
-              @Override public void run() {
-                if (moved) return;
-                fired = true;
-                if (Util.sp(getContext()).getBoolean("haptic", true)) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                if (pressed != null && l != null) l.menu(pressed);
-                else if (hubHit && l != null) l.hubLong();
-                pressed = null;
-                invalidate();
-              }
-            };
-
-            public DialView(Context c) { super(c); }
-
-            public void setItems(List<Item> n) {
-              items = n;
-              dirty = true;
-              invalidate();
-            }
-
-            public void next() {
-              if (pages.size() > 1) {
-                page = (page + 1) % pages.size();
-                invalidate();
-              }
-            }
-
-            public void reset() {
-              page = 0;
-              rot = 0;
-              invalidate();
-            }
-
-            @Override protected void onSizeChanged(int w, int h, int ow, int oh) { dirty = true; }
-
-            float sz(Item i) { return u * 0.72f * i.score * isz; }
-
-            void build() {
-              pages.clear();
-              float w = getWidth(), h = getHeight();
-              cx = w / 2;
-              cy = h / 2;
-              R = Math.min(w, h) / 2 - Util.dp(getContext(), 2);
-              u = R / 4f;
-              isz = Util.sp(getContext()).getInt("isz", 100) / 100f;
-              int n = items.size(), idx = 0;
-              do {
-                ArrayList<Item> pg = new ArrayList<Item>();
-                pages.add(pg);
-                for (int ring = 0; ring < 3 && idx < n; ring++) {
-                  float rad = u * (1.45f + ring), circ = (float) (2 * Math.PI * rad), used = 0;
-                  int start = idx;
-                  while (idx < n) {
-                    float wd = sz(items.get(idx)) * 1.12f;
-                    if (used + wd > circ && idx > start) break;
-                    used += wd;
-                    idx++;
-                  }
-                  float extra = Math.min((circ - used) / (idx - start), u * 0.5f), cum = 0;
-                  for (int k = start; k < idx; k++) {
-                    Item it = items.get(k);
-                    float wd = sz(it) * 1.12f + extra;
-                    it.ring = ring;
-                    it.ang = (cum + wd / 2) / rad + ring * 0.7f;
-                    cum += wd;
-                    pg.add(it);
-                  }
-                }
-              } while (idx < n);
-              if (page >= pages.size()) page = pages.size() - 1;
-            }
-
-            @Override protected void onDraw(Canvas c) {
-              if (getWidth() == 0) return;
-              if (dirty) {
-                build();
-                dirty = false;
-              }
-              Context x = getContext();
-              int ga = Math.min(255, (int) (Util.sp(x).getInt("glass", 28) * 2.55f));
-              fill.setStyle(Paint.Style.FILL);
-              fill.setColor(Color.argb(Math.min(255, ga / 2 + 12), 255, 255, 255));
-              c.drawCircle(cx, cy, R, fill);
-              line.setStyle(Paint.Style.STROKE);
-              line.setStrokeWidth(Util.dp(x, 1.2f));
-              line.setColor(Color.argb(130, 255, 255, 255));
-              c.drawCircle(cx, cy, R, line);
-              line.setColor(Color.argb(35, 255, 255, 255));
-              for (int k = 0; k < 3; k++) c.drawCircle(cx, cy, u * (1.45f + k), line);
-              fill.setColor(Color.argb(Math.min(255, ga + 25), 255, 255, 255));
-              c.drawCircle(cx, cy, u * 0.8f, fill);
-              txt.setTextAlign(Paint.Align.CENTER);
-              txt.setColor(Color.WHITE);
-              txt.setTextSize(u * 0.3f);
-              String lb = pressed != null ? pressed.label : (pages.size() > 1 ? (page + 1) + "/" + pages.size() : "Awal");
-              if (lb.length() > 9) lb = lb.substring(0, 8) + ".";
-              c.drawText(lb, cx, cy + u * 0.1f, txt);
-              boolean badge = Util.sp(x).getBoolean("badge", true);
-              ArrayList<Item> pg = pages.get(page);
-              for (Item it : pg) {
-                float a = it.ang + rot, r = u * (1.45f + it.ring);
-                float px = cx + (float) Math.cos(a) * r, py = cy + (float) Math.sin(a) * r;
-                float s = sz(it) * (it == pressed ? 1.15f : 1f);
-                fill.setColor(Color.argb(70, 255, 255, 255));
-                c.drawCircle(px, py, s / 2 + Util.dp(x, 1.5f), fill);
-                if (it.icon != null) {
-                  path.reset();
-                  path.addCircle(px, py, s / 2, Path.Direction.CW);
-                  c.save();
-                  c.clipPath(path);
-                  dst.set(px - s / 2, py - s / 2, px + s / 2, py + s / 2);
-                  c.drawBitmap(it.icon, null, dst, ic);
-                  c.restore();
-                }
-                if (it.locked && badge) {
-                  txt.setTextSize(s * 0.4f);
-                  c.drawText("\uD83D\uDD12", px + s * 0.3f, py - s * 0.1f, txt);
-                  txt.setTextSize(u * 0.3f);
-                }
-              }
-            }
-
-            Item hit(float x, float y) {
-              if (pages.isEmpty()) return null;
-              ArrayList<Item> pg = pages.get(page);
-              for (int k = pg.size() - 1; k >= 0; k--) {
-                Item it = pg.get(k);
-                float a = it.ang + rot, r = u * (1.45f + it.ring);
-                float px = cx + (float) Math.cos(a) * r, py = cy + (float) Math.sin(a) * r;
-                float rad = Math.max(sz(it) / 2, Util.dp(getContext(), 16));
-                if (Math.hypot(x - px, y - py) <= rad) return it;
-              }
-              return null;
-            }
-
-            @Override public boolean onTouchEvent(MotionEvent e) {
-              float x = e.getX(), y = e.getY();
-              switch (e.getActionMasked()) {
-                case MotionEvent.ACTION_DOWN:
-                  if (Math.hypot(x - cx, y - cy) > R + Util.dp(getContext(), 8)) return false;
-                  dx = x;
-                  dy = y;
-                  moved = false;
-                  fired = false;
-                  last = (float) Math.atan2(y - cy, x - cx);
-                  pressed = hit(x, y);
-                  hubHit = Math.hypot(x - cx, y - cy) < u * 0.8f;
-                  if (pressed != null || hubHit) postDelayed(lp, ViewConfiguration.getLongPressTimeout());
-                  invalidate();
-                  return true;
-                case MotionEvent.ACTION_MOVE:
-                  if (!moved && Math.hypot(x - dx, y - dy) > ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
-                    moved = true;
-                    removeCallbacks(lp);
-                    pressed = null;
-                  }
-                  if (moved) {
-                    float a = (float) Math.atan2(y - cy, x - cx);
-                    float d = a - last;
-                    if (d > Math.PI) d -= (float) (2 * Math.PI);
-                    if (d < -Math.PI) d += (float) (2 * Math.PI);
-                    rot += d;
-                    last = a;
-                    invalidate();
-                  }
-                  return true;
-                case MotionEvent.ACTION_UP:
-                  removeCallbacks(lp);
-                  if (!moved && !fired && l != null) {
-                    if (pressed != null) l.open(pressed);
-                    else if (hubHit) l.hub();
-                  }
-                  pressed = null;
-                  invalidate();
-                  return true;
-                case MotionEvent.ACTION_CANCEL:
-                  removeCallbacks(lp);
-                  pressed = null;
-                  invalidate();
-                  return true;
-              }
-              return true;
-            }
-          }
-          EOF
-
-      - name: Create activities
-        run: |
-          cat > app/src/main/java/com/awal/launcher/PinActivity.java << 'EOF'
-          package com.awal.launcher;
-
-          import android.app.Activity;
-          import android.content.pm.LauncherApps;
-          import android.os.Bundle;
-          import android.widget.Toast;
-
-          public class PinActivity extends Activity {
-            @Override protected void onCreate(Bundle b) {
-              super.onCreate(b);
-              try {
-                LauncherApps la = (LauncherApps) getSystemService(LAUNCHER_APPS_SERVICE);
-                LauncherApps.PinItemRequest r = la.getPinItemRequest(getIntent());
-                if (r != null && r.isValid() && r.getRequestType() == LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT) {
-                  if (r.accept()) Toast.makeText(this, "Added to home", Toast.LENGTH_SHORT).show();
-                }
-              } catch (Throwable t) {}
-              finish();
-            }
-          }
-          EOF
-          cat > app/src/main/java/com/awal/launcher/MainActivity.java << 'EOF'
-          package com.awal.launcher;
-
-          import android.app.Activity;
-          import android.app.AlertDialog;
-          import android.app.Dialog;
-          import android.content.BroadcastReceiver;
-          import android.content.Context;
-          import android.content.Intent;
-          import android.content.IntentFilter;
-          import android.content.SharedPreferences;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.ColorDrawable;
-          import android.graphics.drawable.GradientDrawable;
+          import android.graphics.*;
+          import android.hardware.camera2.*;
+          import android.hardware.camera2.params.StreamConfigurationMap;
+          import android.media.Image;
+          import android.media.ImageReader;
           import android.net.Uri;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.provider.Settings;
-          import android.view.Gravity;
-          import android.view.View;
-          import android.view.Window;
-          import android.widget.FrameLayout;
-          import android.widget.HorizontalScrollView;
-          import android.widget.LinearLayout;
-          import android.widget.TextClock;
-          import android.widget.TextView;
-          import org.json.JSONArray;
-          import org.json.JSONObject;
-          import java.text.SimpleDateFormat;
-          import java.util.ArrayList;
-          import java.util.Calendar;
-          import java.util.Date;
-          import java.util.List;
-          import java.util.Locale;
-          import java.util.Set;
+          import android.os.*;
+          import android.provider.MediaStore;
+          import android.util.Size;
+          import android.view.*;
+          import android.widget.*;
+          import android.content.res.AssetFileDescriptor;
+          import android.hardware.camera2.params.MeteringRectangle;
+          import org.tensorflow.lite.Interpreter;
+          import java.io.FileInputStream;
+          import java.nio.ByteOrder;
+          import java.nio.channels.FileChannel;
+          import java.io.OutputStream;
+          import java.nio.ByteBuffer;
+          import java.util.*;
+          import java.util.concurrent.*;
 
-          public class MainActivity extends Activity {
-            WallView wall;
-            DialView dial;
-            LinearLayout panel, wxRow;
-            TextClock clock;
+          public class MainActivity extends Activity implements TextureView.SurfaceTextureListener {
+              static final String[] NAMES = {"Original", "DSLR", "Warm", "Cool", "Vivid", "Film", "B&W"};
+              static final ExecutorService WORK = Executors.newSingleThreadExecutor();
+              TextureView view;
+              TextView status;
+              CameraDevice camera;
+              CameraCaptureSession session;
+              CameraCharacteristics info;
+              ImageReader reader;
+              Surface surface;
+              Handler handler;
+              Size previewSize;
+              int filter = 1, facing = CameraCharacteristics.LENS_FACING_BACK, pending;
+              boolean portrait, opening;
+              float tapX = .5f, tapY = .5f;
+              Interpreter depth;
 
-            BroadcastReceiver rc = new BroadcastReceiver() {
-              @Override public void onReceive(Context c, Intent i) {
-                Util.IC.clear();
-                reload();
-              }
-            };
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  HandlerThread t = new HandlerThread("cam");
+                  t.start();
+                  handler = new Handler(t.getLooper());
+                  LinearLayout root = column();
+                  root.setBackgroundColor(Color.BLACK);
 
-            @Override protected void onCreate(Bundle b) {
-              super.onCreate(b);
-              getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-              FrameLayout root = new FrameLayout(this);
-              wall = new WallView(this);
-              root.addView(wall, new FrameLayout.LayoutParams(-1, -1));
-              LinearLayout content = new LinearLayout(this);
-              content.setOrientation(LinearLayout.VERTICAL);
-              content.setFitsSystemWindows(true);
-              int m = Util.dpi(this, 12);
+                  LinearLayout top = new LinearLayout(this);
+                  top.addView(button("Gallery", v -> startActivity(new Intent(this, GalleryActivity.class))), weight());
+                  top.addView(button("Portrait: OFF", v -> {
+                      portrait = !portrait;
+                      ((Button) v).setText(portrait ? "Portrait: ON" : "Portrait: OFF");
+                  }), weight());
+                  top.addView(button("Flip", v -> {
+                      close();
+                      facing = 1 - facing;
+                      open();
+                  }), weight());
+                  top.addView(button("Info", v -> new AlertDialog.Builder(this).setTitle("Awal Camera")
+                          .setMessage("Creator: Mohammod Abdul Awal\nDept. of English, National University\nawal.sorkar.144@gmail.com")
+                          .setPositiveButton("OK", null).show()), weight());
+                  root.addView(top);
 
-              panel = new LinearLayout(this);
-              panel.setOrientation(LinearLayout.HORIZONTAL);
-              panel.setGravity(Gravity.CENTER_VERTICAL);
-              panel.setPadding(m, m / 2, m, m / 2);
-              LinearLayout cb = new LinearLayout(this);
-              cb.setOrientation(LinearLayout.VERTICAL);
-              clock = new TextClock(this);
-              clock.setTextSize(28);
-              clock.setTypeface(Typeface.DEFAULT_BOLD);
-              clock.setTextColor(Color.WHITE);
-              TextClock date = new TextClock(this);
-              date.setTextSize(12);
-              date.setTextColor(0xCCFFFFFF);
-              date.setFormat12Hour("EEE, d MMM");
-              date.setFormat24Hour("EEE, d MMM");
-              cb.addView(clock);
-              cb.addView(date);
-              cb.setOnClickListener(v -> showCal());
-              panel.addView(cb);
-              HorizontalScrollView hs = new HorizontalScrollView(this);
-              hs.setHorizontalScrollBarEnabled(false);
-              wxRow = new LinearLayout(this);
-              wxRow.setOrientation(LinearLayout.HORIZONTAL);
-              hs.addView(wxRow);
-              hs.setOnClickListener(v -> showWx());
-              LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, -2, 1f);
-              hp.leftMargin = m;
-              panel.addView(hs, hp);
-              TextView gear = new TextView(this);
-              gear.setText("\u2699");
-              gear.setTextSize(26);
-              gear.setTextColor(Color.WHITE);
-              gear.setPadding(m, 0, 0, 0);
-              gear.setOnClickListener(v -> openSettings());
-              panel.addView(gear);
-              LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-1, -2);
-              pp.setMargins(m, m, m, 0);
-              content.addView(panel, pp);
-
-              dial = new DialView(this);
-              dial.l = new DialView.L() {
-                @Override public void open(Item i) { launchItem(i); }
-                @Override public void menu(Item i) { itemMenu(i); }
-                @Override public void hub() { dial.next(); }
-                @Override public void hubLong() { homeMenu(); }
-              };
-              LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, 0, 1f);
-              dp.setMargins(m, m, m, m);
-              content.addView(dial, dp);
-              root.addView(content, new FrameLayout.LayoutParams(-1, -1));
-              root.setOnLongClickListener(v -> {
-                homeMenu();
-                return true;
-              });
-              setContentView(root);
-
-              IntentFilter f = new IntentFilter();
-              f.addAction(Intent.ACTION_PACKAGE_ADDED);
-              f.addAction(Intent.ACTION_PACKAGE_REMOVED);
-              f.addAction(Intent.ACTION_PACKAGE_REPLACED);
-              f.addDataScheme("package");
-              if (Build.VERSION.SDK_INT >= 33) registerReceiver(rc, f, Context.RECEIVER_EXPORTED);
-              else registerReceiver(rc, f);
-            }
-
-            @Override protected void onResume() {
-              super.onResume();
-              Util.decay(this);
-              apply();
-              reload();
-              if (Util.wxStale(this)) {
-                Util.fetchWeather(this, ok -> {
-                  if (ok) renderWx();
-                });
-              }
-            }
-
-            @Override protected void onNewIntent(Intent i) {
-              super.onNewIntent(i);
-              dial.reset();
-            }
-
-            @Override protected void onDestroy() {
-              try { unregisterReceiver(rc); } catch (Exception e) {}
-              super.onDestroy();
-            }
-
-            @Override public void onBackPressed() {}
-
-            void apply() {
-              SharedPreferences s = Util.sp(this);
-              String f = s.getBoolean("h24", false) ? "HH:mm" : "h:mm a";
-              clock.setFormat12Hour(f);
-              clock.setFormat24Hour(f);
-              panel.setBackground(Util.glass(this, 22));
-              wall.invalidate();
-              dial.dirty = true;
-              dial.invalidate();
-              renderWx();
-            }
-
-            void reload() {
-              new Thread(() -> {
-                final List<Item> l = Util.all(MainActivity.this);
-                runOnUiThread(() -> dial.setItems(l));
-              }).start();
-            }
-
-            void launchItem(Item it) {
-              if (it.locked && Util.hasPin(this)) Util.auth(this, () -> Util.launch(this, it));
-              else Util.launch(this, it);
-            }
-
-            void itemMenu(Item it) {
-              boolean sc = it.shortcut;
-              String[] o = sc ? new String[]{"Remove shortcut"} : new String[]{"App info", "Uninstall", "Hide", it.locked ? "Unlock" : "Lock"};
-              new AlertDialog.Builder(this).setTitle(it.label).setItems(o, (d, w) -> {
-                if (sc) {
-                  Util.unpin(this, it);
-                  reload();
-                } else if (w == 0) {
-                  startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + it.pkg)));
-                } else if (w == 1) {
-                  startActivity(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + it.pkg)));
-                } else if (w == 2) {
-                  Util.toggle(this, "hidden", it.key);
-                  reload();
-                  Util.toast(this, "Hidden. Restore in Settings > Hidden apps");
-                } else {
-                  lockToggle(it);
-                }
-              }).show();
-            }
-
-            void lockToggle(Item it) {
-              Runnable r = () -> {
-                Util.toggle(this, "locked", it.key);
-                reload();
-              };
-              if (!Util.hasPin(this)) Util.setPin(this, r);
-              else if (it.locked) Util.auth(this, r);
-              else r.run();
-            }
-
-            void homeMenu() {
-              String[] o = {"Settings", "Next wallpaper", "Hidden apps", "Calendar"};
-              new AlertDialog.Builder(this).setItems(o, (d, w) -> {
-                if (w == 0) openSettings();
-                else if (w == 1) nextWall();
-                else if (w == 2) hiddenList();
-                else showCal();
-              }).show();
-            }
-
-            void nextWall() {
-              SharedPreferences s = Util.sp(this);
-              if (s.getInt("wmode", 0) == 1) s.edit().putInt("widx", s.getInt("widx", 0) + 1).apply();
-              else s.edit().putInt("woff", s.getInt("woff", 0) + 1).apply();
-              wall.invalidate();
-            }
-
-            void openSettings() {
-              Runnable r = () -> startActivity(new Intent(this, SettingsActivity.class));
-              if (Util.sp(this).getBoolean("lockset", false)) Util.auth(this, r);
-              else r.run();
-            }
-
-            void hiddenList() {
-              Util.auth(this, () -> {
-                Set<String> h = Util.set(this, "hidden");
-                List<Item> hs = new ArrayList<Item>();
-                for (Item i : Util.apps(this, false)) if (h.contains(i.key)) hs.add(i);
-                if (hs.isEmpty()) {
-                  Util.toast(this, "No hidden apps");
-                  return;
-                }
-                String[] n = new String[hs.size()];
-                for (int k = 0; k < n.length; k++) n[k] = hs.get(k).label;
-                new AlertDialog.Builder(this).setTitle("Hidden apps").setItems(n, (d, w) -> Util.launch(this, hs.get(w))).show();
-              });
-            }
-
-            TextView wt(String t, float sz, int col) {
-              TextView v = new TextView(this);
-              v.setText(t);
-              v.setTextSize(sz);
-              v.setTextColor(col);
-              v.setGravity(Gravity.CENTER);
-              return v;
-            }
-
-            void renderWx() {
-              wxRow.removeAllViews();
-              String raw = Util.sp(this).getString("wx", "");
-              int shown = 0;
-              try {
-                if (raw.length() > 0) {
-                  JSONObject o = new JSONObject(raw);
-                  JSONArray t = o.getJSONArray("t"), c = o.getJSONArray("c"), x = o.getJSONArray("x");
-                  SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-                  SimpleDateFormat out = new SimpleDateFormat("EEE", Locale.getDefault());
-                  String today = in.format(new Date());
-                  for (int i = 0; i < t.length(); i++) {
-                    String d = t.getString(i);
-                    if (d.compareTo(today) < 0) continue;
-                    LinearLayout col = new LinearLayout(this);
-                    col.setOrientation(LinearLayout.VERTICAL);
-                    col.setGravity(Gravity.CENTER);
-                    col.addView(wt(d.equals(today) ? "Today" : out.format(in.parse(d)), 11, 0xCCFFFFFF));
-                    col.addView(wt(Util.wx(c.optInt(i)), 18, Color.WHITE));
-                    col.addView(wt(Util.tmp(this, x.optDouble(i)), 12, Color.WHITE));
-                    wxRow.addView(col, new LinearLayout.LayoutParams(Util.dpi(this, 44), -2));
-                    shown++;
-                  }
-                }
-              } catch (Exception e) {}
-              if (shown == 0) wxRow.addView(wt(raw.length() == 0 ? "Weather: set city in Settings" : "Weather: offline, no data", 12, 0xCCFFFFFF));
-            }
-
-            void showWx() {
-              String raw = Util.sp(this).getString("wx", "");
-              if (raw.length() == 0) {
-                Util.toast(this, "No weather yet. Set city in Settings");
-                return;
-              }
-              try {
-                JSONObject o = new JSONObject(raw);
-                JSONArray t = o.getJSONArray("t"), c = o.getJSONArray("c"), x = o.getJSONArray("x"), n = o.getJSONArray("n");
-                String[] rows = new String[t.length()];
-                SimpleDateFormat in = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
-                SimpleDateFormat out = new SimpleDateFormat("EEE d MMM", Locale.getDefault());
-                for (int i = 0; i < rows.length; i++) {
-                  rows[i] = out.format(in.parse(t.getString(i))) + "   " + Util.wx(c.optInt(i)) + "   " + Util.tmp(this, x.optDouble(i)) + " / " + Util.tmp(this, n.optDouble(i));
-                }
-                new AlertDialog.Builder(this).setTitle(o.optString("p", "Weather")).setItems(rows, null).show();
-              } catch (Exception e) {}
-            }
-
-            LinearLayout row() {
-              LinearLayout r = new LinearLayout(this);
-              r.setOrientation(LinearLayout.HORIZONTAL);
-              r.setGravity(Gravity.CENTER);
-              return r;
-            }
-
-            TextView cell(String t, int w, int col, float sz) {
-              TextView v = new TextView(this);
-              v.setText(t);
-              v.setTextColor(col);
-              v.setTextSize(sz);
-              v.setGravity(Gravity.CENTER);
-              v.setLayoutParams(new LinearLayout.LayoutParams(w, w));
-              return v;
-            }
-
-            void showCal() {
-              Dialog d = new Dialog(this);
-              d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-              LinearLayout box = new LinearLayout(this);
-              box.setOrientation(LinearLayout.VERTICAL);
-              int p = Util.dpi(this, 14);
-              box.setPadding(p, p, p, p);
-              box.setBackground(Util.dark(this, 24));
-              d.setContentView(box);
-              d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-              fillCal(box, Calendar.getInstance());
-              d.show();
-            }
-
-            void fillCal(final LinearLayout box, final Calendar m) {
-              box.removeAllViews();
-              m.set(Calendar.DAY_OF_MONTH, 1);
-              int cs = Util.dpi(this, 40);
-              int first = new int[]{7, 1, 2}[Util.sp(this).getInt("wstart", 0)];
-              LinearLayout hd = row();
-              TextView pv = cell("\u2039", cs, Color.WHITE, 28);
-              pv.setOnClickListener(v -> {
-                m.add(Calendar.MONTH, -1);
-                fillCal(box, m);
-              });
-              TextView ttl = cell(new SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(m.getTime()), cs, Color.WHITE, 18);
-              ttl.setLayoutParams(new LinearLayout.LayoutParams(cs * 5, cs));
-              TextView nx = cell("\u203A", cs, Color.WHITE, 28);
-              nx.setOnClickListener(v -> {
-                m.add(Calendar.MONTH, 1);
-                fillCal(box, m);
-              });
-              hd.addView(pv);
-              hd.addView(ttl);
-              hd.addView(nx);
-              box.addView(hd);
-              String[] names = {"S", "M", "T", "W", "T", "F", "S"};
-              LinearLayout wd = row();
-              for (int i = 0; i < 7; i++) wd.addView(cell(names[(first - 1 + i) % 7], cs, 0xAAFFFFFF, 12));
-              box.addView(wd);
-              int off = (m.get(Calendar.DAY_OF_WEEK) - first + 7) % 7;
-              int dim = m.getActualMaximum(Calendar.DAY_OF_MONTH);
-              Calendar t = Calendar.getInstance();
-              boolean cur = t.get(Calendar.YEAR) == m.get(Calendar.YEAR) && t.get(Calendar.MONTH) == m.get(Calendar.MONTH);
-              int day = 1;
-              for (int r = 0; r < 6 && day <= dim; r++) {
-                LinearLayout rw = row();
-                for (int c = 0; c < 7; c++) {
-                  TextView x;
-                  if (r * 7 + c < off || day > dim) {
-                    x = cell("", cs, Color.WHITE, 14);
-                  } else {
-                    int dow = (first - 1 + c) % 7 + 1;
-                    x = cell(String.valueOf(day), cs, dow == Calendar.FRIDAY ? 0xFFFF8A80 : Color.WHITE, 14);
-                    if (cur && day == t.get(Calendar.DAY_OF_MONTH)) {
-                      GradientDrawable g = new GradientDrawable();
-                      g.setShape(GradientDrawable.OVAL);
-                      g.setColor(0x66FFFFFF);
-                      x.setBackground(g);
-                      x.setTypeface(null, Typeface.BOLD);
-                    }
-                    day++;
-                  }
-                  rw.addView(x);
-                }
-                box.addView(rw);
-              }
-            }
-          }
-          EOF
-          cat > app/src/main/java/com/awal/launcher/SettingsActivity.java << 'EOF'
-          package com.awal.launcher;
-
-          import android.app.Activity;
-          import android.app.AlertDialog;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.graphics.Color;
-          import android.graphics.Typeface;
-          import android.graphics.drawable.GradientDrawable;
-          import android.net.Uri;
-          import android.os.Bundle;
-          import android.provider.Settings;
-          import android.view.Gravity;
-          import android.view.View;
-          import android.widget.EditText;
-          import android.widget.FrameLayout;
-          import android.widget.ImageView;
-          import android.widget.LinearLayout;
-          import android.widget.ScrollView;
-          import android.widget.SeekBar;
-          import android.widget.Switch;
-          import android.widget.TextView;
-          import java.util.ArrayList;
-          import java.util.Collections;
-          import java.util.List;
-          import java.util.Set;
-
-          public class SettingsActivity extends Activity {
-            LinearLayout box;
-            SharedPreferences s;
-            WallView wv;
-            TextView cityBtn;
-
-            @Override protected void onCreate(Bundle b) {
-              super.onCreate(b);
-              s = Util.sp(this);
-              getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-              FrameLayout root = new FrameLayout(this);
-              wv = new WallView(this);
-              root.addView(wv, new FrameLayout.LayoutParams(-1, -1));
-              ScrollView sv = new ScrollView(this);
-              sv.setFitsSystemWindows(true);
-              box = new LinearLayout(this);
-              box.setOrientation(LinearLayout.VERTICAL);
-              int p = Util.dpi(this, 14);
-              box.setPadding(p, p, p, p);
-              sv.addView(box);
-              root.addView(sv, new FrameLayout.LayoutParams(-1, -1));
-              setContentView(root);
-              build();
-            }
-
-            LinearLayout.LayoutParams lp() {
-              LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(-1, -2);
-              q.setMargins(0, 0, 0, Util.dpi(this, 8));
-              return q;
-            }
-
-            void head(String t) {
-              TextView v = new TextView(this);
-              v.setText(t);
-              v.setTextColor(Color.WHITE);
-              v.setTextSize(13);
-              v.setTypeface(null, Typeface.BOLD);
-              v.setPadding(Util.dpi(this, 6), Util.dpi(this, 14), 0, Util.dpi(this, 6));
-              box.addView(v);
-            }
-
-            TextView btn(String t, View.OnClickListener c) {
-              TextView v = new TextView(this);
-              v.setText(t);
-              v.setTextColor(Color.WHITE);
-              v.setTextSize(15);
-              int p = Util.dpi(this, 14);
-              v.setPadding(p, p, p, p);
-              v.setBackground(Util.dark(this, 14));
-              if (c != null) v.setOnClickListener(c);
-              box.addView(v, lp());
-              return v;
-            }
-
-            void sw(String t, final String k, boolean def) {
-              Switch w = new Switch(this);
-              w.setText(t);
-              w.setTextColor(Color.WHITE);
-              w.setTextSize(15);
-              int p = Util.dpi(this, 14);
-              w.setPadding(p, p, p, p);
-              w.setBackground(Util.dark(this, 14));
-              w.setChecked(s.getBoolean(k, def));
-              w.setOnCheckedChangeListener((v, on) -> s.edit().putBoolean(k, on).apply());
-              box.addView(w, lp());
-            }
-
-            void seek(final String t, final String k, final int min, int max, int def) {
-              LinearLayout l = new LinearLayout(this);
-              l.setOrientation(LinearLayout.VERTICAL);
-              int p = Util.dpi(this, 14);
-              l.setPadding(p, p, p, p);
-              l.setBackground(Util.dark(this, 14));
-              final TextView tv = new TextView(this);
-              tv.setTextColor(Color.WHITE);
-              tv.setTextSize(15);
-              tv.setText(t + ": " + s.getInt(k, def));
-              SeekBar sb = new SeekBar(this);
-              sb.setMax(max - min);
-              sb.setProgress(s.getInt(k, def) - min);
-              sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                @Override public void onProgressChanged(SeekBar bar, int v, boolean user) {
-                  s.edit().putInt(k, v + min).apply();
-                  tv.setText(t + ": " + (v + min));
-                }
-                @Override public void onStartTrackingTouch(SeekBar bar) {}
-                @Override public void onStopTrackingTouch(SeekBar bar) {}
-              });
-              l.addView(tv);
-              l.addView(sb);
-              box.addView(l, lp());
-            }
-
-            void choice(final String t, final String k, final String[] o, int def) {
-              final TextView v = btn(t + ": " + o[s.getInt(k, def)], null);
-              v.setOnClickListener(x -> new AlertDialog.Builder(this).setTitle(t).setItems(o, (d, w) -> {
-                s.edit().putInt(k, w).apply();
-                v.setText(t + ": " + o[w]);
-                wv.invalidate();
-              }).show());
-            }
-
-            void city() {
-              final EditText e = new EditText(this);
-              e.setSingleLine(true);
-              e.setText(s.getString("city", "Chittagong"));
-              new AlertDialog.Builder(this).setTitle("City for weather").setView(Util.wrap(this, e))
-                .setPositiveButton("Save", (d, w) -> {
-                  String c = e.getText().toString().trim();
-                  if (c.length() == 0) return;
-                  s.edit().putString("city", c).apply();
-                  cityBtn.setText("City: " + c);
-                  upd();
-                }).setNegativeButton("Cancel", null).show();
-            }
-
-            void upd() {
-              Util.toast(this, "Updating weather...");
-              Util.fetchWeather(this, ok -> Util.toast(this, ok ? "Weather updated" : "Failed. Check city or internet"));
-            }
-
-            void colors() {
-              LinearLayout g = new LinearLayout(this);
-              g.setOrientation(LinearLayout.VERTICAL);
-              int p = Util.dpi(this, 12), z = Util.dpi(this, 40), mg = Util.dpi(this, 4);
-              g.setPadding(p, p, p, p);
-              final AlertDialog[] dg = new AlertDialog[1];
-              for (int r = 0; r < 6; r++) {
-                LinearLayout row = new LinearLayout(this);
-                row.setGravity(Gravity.CENTER);
-                for (int c = 0; c < 6; c++) {
-                  final int idx = r * 6 + c;
-                  View sq = new View(this);
-                  GradientDrawable d = new GradientDrawable();
-                  d.setShape(GradientDrawable.OVAL);
-                  d.setColor(Util.PAL[idx]);
-                  sq.setBackground(d);
-                  sq.setOnClickListener(v -> {
-                    s.edit().putInt("wmode", 1).putInt("widx", idx).apply();
-                    wv.invalidate();
-                    dg[0].dismiss();
+                  int width = getResources().getDisplayMetrics().widthPixels;
+                  view = new TextureView(this);
+                  view.setSurfaceTextureListener(this);
+                  view.setOnTouchListener((v, e) -> {
+                      if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                          tapX = e.getX() / v.getWidth();
+                          tapY = e.getY() / v.getHeight();
+                          focus();
+                          status.setText("Focus set ◎");
+                      }
+                      return true;
                   });
-                  LinearLayout.LayoutParams q = new LinearLayout.LayoutParams(z, z);
-                  q.setMargins(mg, mg, mg, mg);
-                  row.addView(sq, q);
-                }
-                g.addView(row);
+                  root.addView(view, new LinearLayout.LayoutParams(width, width * 4 / 3));
+
+                  status = new TextView(this);
+                  status.setTextColor(Color.WHITE);
+                  status.setGravity(Gravity.CENTER);
+                  root.addView(status);
+
+                  LinearLayout row = new LinearLayout(this);
+                  for (int i = 0; i < NAMES.length; i++) {
+                      final int n = i;
+                      row.addView(button(NAMES[i], v -> {
+                          filter = n;
+                          applyPreview();
+                      }));
+                  }
+                  HorizontalScrollView scroll = new HorizontalScrollView(this);
+                  scroll.addView(row);
+                  root.addView(scroll);
+                  root.addView(button("●  CAPTURE", v -> capture()));
+                  setContentView(root);
+                  applyPreview();
+                  if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
+                      requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
               }
-              dg[0] = new AlertDialog.Builder(this).setTitle("Pick color").setView(g).create();
-              dg[0].show();
-            }
 
-            void nextColor() {
-              if (s.getInt("wmode", 0) == 1) s.edit().putInt("widx", s.getInt("widx", 0) + 1).apply();
-              else s.edit().putInt("woff", s.getInt("woff", 0) + 1).apply();
-              wv.invalidate();
-            }
-
-            void resetSizes() {
-              SharedPreferences.Editor e = s.edit();
-              for (String k : new ArrayList<String>(s.getAll().keySet())) {
-                if (k.startsWith("sc_") || k.startsWith("lu_")) e.remove(k);
+              LinearLayout column() {
+                  LinearLayout l = new LinearLayout(this);
+                  l.setOrientation(LinearLayout.VERTICAL);
+                  return l;
               }
-              e.apply();
-              Util.toast(this, "Icon sizes reset");
-            }
 
-            void pick(final String name, final String title) {
-              Runnable go = () -> {
-                final List<Item> l = Util.apps(this, false);
-                Collections.sort(l, (a, b) -> a.label.compareToIgnoreCase(b.label));
-                final Set<String> cur = Util.set(this, name);
-                String[] n = new String[l.size()];
-                boolean[] ck = new boolean[l.size()];
-                for (int i = 0; i < n.length; i++) {
-                  n[i] = l.get(i).label;
-                  ck[i] = cur.contains(l.get(i).key);
-                }
-                new AlertDialog.Builder(this).setTitle(title)
-                  .setMultiChoiceItems(n, ck, (d, w, on) -> {
-                    String key = l.get(w).key;
-                    if (on) cur.add(key);
-                    else cur.remove(key);
-                  })
-                  .setPositiveButton("Save", (d, w) -> s.edit().putStringSet(name, cur).apply())
-                  .setNegativeButton("Cancel", null).show();
-              };
-              if (name.equals("locked") && !Util.hasPin(this)) Util.setPin(this, go);
-              else Util.auth(this, go);
-            }
+              LinearLayout.LayoutParams weight() {
+                  return new LinearLayout.LayoutParams(0, -2, 1);
+              }
 
-            void build() {
-              ImageView logo = new ImageView(this);
-              logo.setImageResource(R.mipmap.ic_launcher);
-              LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(Util.dpi(this, 72), Util.dpi(this, 72));
-              ll.gravity = Gravity.CENTER_HORIZONTAL;
-              box.addView(logo, ll);
-              TextView title = new TextView(this);
-              title.setText("Awal Launcher");
-              title.setTextColor(Color.WHITE);
-              title.setTextSize(22);
-              title.setTypeface(null, Typeface.BOLD);
-              title.setGravity(Gravity.CENTER);
-              box.addView(title, lp());
+              Button button(String text, View.OnClickListener l) {
+                  Button b = new Button(this);
+                  b.setText(text);
+                  b.setAllCaps(false);
+                  b.setOnClickListener(l);
+                  return b;
+              }
 
-              btn("Make default launcher", v -> {
-                try { startActivity(new Intent(Settings.ACTION_HOME_SETTINGS)); }
-                catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
-              });
+              static ColorMatrix matrix(int f) {
+                  float[][] p = {
+                          {1, 1, 1, 1, 0},
+                          {1.12f, 1.12f, 1, 1, 1},
+                          {1.05f, 1.08f, 1.12f, 1, .9f},
+                          {1.05f, 1.08f, .92f, 1, 1.1f},
+                          {1.35f, 1.1f, 1, 1, 1},
+                          {.85f, .92f, 1.06f, 1, .95f},
+                          {0, 1.2f, 1, 1, 1}};
+                  float[] v = p[f];
+                  ColorMatrix m = new ColorMatrix();
+                  m.setSaturation(v[0]);
+                  float c = v[1], o = 128 * (1 - c);
+                  m.postConcat(new ColorMatrix(new float[]{
+                          c * v[2], 0, 0, 0, o,
+                          0, c * v[3], 0, 0, o,
+                          0, 0, c * v[4], 0, o,
+                          0, 0, 0, 1, 0}));
+                  return m;
+              }
 
-              head("WEATHER");
-              cityBtn = btn("City: " + s.getString("city", "Chittagong"), v -> city());
-              btn("Update weather now", v -> upd());
-              sw("Show Fahrenheit", "fahr", false);
+              void applyPreview() {
+                  Paint p = new Paint();
+                  p.setColorFilter(new ColorMatrixColorFilter(matrix(filter)));
+                  view.setLayerType(View.LAYER_TYPE_HARDWARE, p);
+                  status.setText(NAMES[filter]);
+              }
 
-              head("CLOCK AND CALENDAR");
-              sw("24-hour clock", "h24", false);
-              choice("Week starts on", "wstart", new String[]{"Saturday", "Sunday", "Monday"}, 0);
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  open();
+              }
 
-              head("WALLPAPER AND GLASS");
-              choice("Wallpaper mode", "wmode", new String[]{"Auto (changes daily)", "Fixed color"}, 0);
-              btn("Pick fixed color (36)", v -> colors());
-              btn("Next color now", v -> nextColor());
-              choice("Wallpaper style", "wstyle", new String[]{"Auto", "Linear", "Radial", "Blobs"}, 0);
-              seek("Glass opacity", "glass", 5, 80, 28);
+              @Override
+              protected void onPause() {
+                  isResumedNow = false;
+                  close();
+                  super.onPause();
+              }
 
-              head("DIAL AND ICONS");
-              sw("Icons grow with use, shrink when idle", "grow", true);
-              seek("Icon size %", "isz", 70, 110, 100);
-              sw("Haptic feedback", "haptic", true);
-              btn("Reset icon sizes", v -> resetSizes());
+              public void onSurfaceTextureAvailable(SurfaceTexture s, int w, int h) { open(); }
+              public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int h) { }
+              public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { close(); return true; }
+              public void onSurfaceTextureUpdated(SurfaceTexture s) { }
 
-              head("SECURITY");
-              btn(Util.hasPin(this) ? "Change PIN" : "Set PIN", v -> {
-                if (Util.hasPin(this)) Util.auth(this, () -> Util.setPin(this, null));
-                else Util.setPin(this, null);
-              });
-              btn("Remove PIN", v -> {
-                if (!Util.hasPin(this)) return;
-                Util.auth(this, () -> {
-                  s.edit().remove("pin").putBoolean("bio", false).apply();
-                  Util.toast(this, "PIN removed");
-                });
-              });
-              sw("Fingerprint unlock (needs PIN)", "bio", false);
-              sw("Protect Settings with PIN", "lockset", false);
-              sw("Show lock badge on icons", "badge", true);
-              btn("Locked apps", v -> pick("locked", "Locked apps"));
-              btn("Hidden apps", v -> pick("hidden", "Hidden apps"));
+              void open() {
+                  if (camera != null || opening || !view.isAvailable()
+                          || checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return;
+                  try {
+                      CameraManager m = getSystemService(CameraManager.class);
+                      String id = null;
+                      for (String s : m.getCameraIdList()) {
+                          Integer f = m.getCameraCharacteristics(s).get(CameraCharacteristics.LENS_FACING);
+                          if (f != null && f == facing) { id = s; break; }
+                      }
+                      if (id == null) return;
+                      info = m.getCameraCharacteristics(id);
+                      StreamConfigurationMap map = info.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                      Size photo = best(map.getOutputSizes(ImageFormat.JPEG), 100000);
+                      previewSize = best(map.getOutputSizes(SurfaceTexture.class), 1440);
+                      reader = ImageReader.newInstance(photo.getWidth(), photo.getHeight(), ImageFormat.JPEG, 2);
+                      reader.setOnImageAvailableListener(r -> {
+                          try (Image img = r.acquireNextImage()) {
+                              ByteBuffer buf = img.getPlanes()[0].getBuffer();
+                              byte[] data = new byte[buf.remaining()];
+                              buf.get(data);
+                              int f = filter;
+                              boolean blur = portrait;
+                              float x = facing == CameraCharacteristics.LENS_FACING_FRONT ? 1 - tapX : tapX, y = tapY;
+                              runOnUiThread(() -> status.setText("Processing " + (++pending) + "…"));
+                              WORK.execute(() -> process(data, f, blur, x, y));
+                          }
+                      }, handler);
+                      opening = true;
+                      m.openCamera(id, new CameraDevice.StateCallback() {
+                          public void onOpened(CameraDevice d) {
+                              opening = false;
+                              if (isFinishing() || !isResumedNow) { d.close(); return; }
+                              camera = d;
+                              start();
+                          }
+                          public void onDisconnected(CameraDevice d) { d.close(); camera = null; opening = false; }
+                          public void onError(CameraDevice d, int e) { d.close(); camera = null; opening = false; }
+                      }, new Handler(getMainLooper()));
+                  } catch (Exception e) {
+                      opening = false;
+                      status.setText("Camera error: " + e.getMessage());
+                  }
+              }
 
-              head("RESET");
-              btn("Reset all settings", v -> new AlertDialog.Builder(this).setTitle("Reset everything?")
-                .setPositiveButton("Reset", (d, w) -> Util.auth(this, () -> {
-                  s.edit().clear().apply();
-                  recreate();
-                })).setNegativeButton("Cancel", null).show());
+              boolean isResumedNow;
 
-              head("ABOUT");
-              btn("Creator: Mohammod Abdul Awal\nStudent: Department of English, National University\nMail: awal.sorkar.144@gmail.com", v -> {
-                try { startActivity(new Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:awal.sorkar.144@gmail.com"))); }
-                catch (Exception e) {}
-              });
-            }
+              @Override
+              protected void onPostResume() {
+                  super.onPostResume();
+                  isResumedNow = true;
+              }
+
+              static Size best(Size[] all, int maxWidth) {
+                  Size pick = null;
+                  for (Size s : all) {
+                      if (s.getWidth() * 3 != s.getHeight() * 4 || s.getWidth() > maxWidth) continue;
+                      if (pick == null || s.getWidth() > pick.getWidth()) pick = s;
+                  }
+                  return pick != null ? pick : all[0];
+              }
+
+              void start() {
+                  try {
+                      SurfaceTexture st = view.getSurfaceTexture();
+                      st.setDefaultBufferSize(previewSize.getWidth(), previewSize.getHeight());
+                      surface = new Surface(st);
+                      camera.createCaptureSession(Arrays.asList(surface, reader.getSurface()), new CameraCaptureSession.StateCallback() {
+                          public void onConfigured(CameraCaptureSession s) {
+                              if (camera == null) return;
+                              session = s;
+                              try {
+                                  CaptureRequest.Builder b = request(CameraDevice.TEMPLATE_PREVIEW);
+                                  b.addTarget(surface);
+                                  s.setRepeatingRequest(b.build(), null, handler);
+                              } catch (Exception e) {
+                                  status.setText("Preview error");
+                              }
+                          }
+                          public void onConfigureFailed(CameraCaptureSession s) { status.setText("Camera setup failed"); }
+                      }, new Handler(getMainLooper()));
+                  } catch (Exception e) {
+                      status.setText("Preview error");
+                  }
+              }
+
+              CaptureRequest.Builder request(int template) throws CameraAccessException {
+                  CaptureRequest.Builder b = camera.createCaptureRequest(template);
+                  off(b, CaptureRequest.NOISE_REDUCTION_MODE,
+                          info.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES));
+                  off(b, CaptureRequest.EDGE_MODE, info.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES));
+                  int[] af = info.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+                  if (af != null) for (int a : af)
+                      if (a == CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE) b.set(CaptureRequest.CONTROL_AF_MODE, a);
+                  return b;
+              }
+
+              void off(CaptureRequest.Builder b, CaptureRequest.Key<Integer> key, int[] modes) {
+                  if (modes != null) for (int m : modes) if (m == 0) b.set(key, 0);
+              }
+
+              void capture() {
+                  if (session == null) return;
+                  try {
+                      CaptureRequest.Builder b = request(CameraDevice.TEMPLATE_STILL_CAPTURE);
+                      b.addTarget(reader.getSurface());
+                      b.set(CaptureRequest.JPEG_ORIENTATION, info.get(CameraCharacteristics.SENSOR_ORIENTATION));
+                      b.set(CaptureRequest.JPEG_QUALITY, (byte) 100);
+                      session.capture(b.build(), null, handler);
+                  } catch (Exception e) {
+                      status.setText("Capture failed");
+                  }
+              }
+
+              void close() {
+                  if (session != null) session.close();
+                  if (camera != null) camera.close();
+                  if (reader != null) reader.close();
+                  session = null;
+                  camera = null;
+                  reader = null;
+              }
+
+              void process(byte[] data, int f, boolean blur, float x, float y) {
+                  String result = "Saved ✔";
+                  try {
+                      Bitmap src = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(data)), (d, i, s) -> {
+                          d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                          int big = Math.max(i.getSize().getWidth(), i.getSize().getHeight());
+                          if (big > 4096) d.setTargetSampleSize(2);
+                      });
+                      Bitmap out = Bitmap.createBitmap(src.getWidth(), src.getHeight(), Bitmap.Config.ARGB_8888);
+                      Canvas c = new Canvas(out);
+                      Paint p = new Paint(Paint.FILTER_BITMAP_FLAG);
+                      p.setColorFilter(new ColorMatrixColorFilter(matrix(f)));
+                      c.drawBitmap(src, 0, 0, p);
+                      src.recycle();
+                      if (blur) {
+                          try {
+                              portraitBlur(out, x, y);
+                          } catch (Exception e) {
+                              result = "Saved without blur";
+                          }
+                      }
+                      save(out);
+                      out.recycle();
+                  } catch (Throwable e) {
+                      result = "Save failed: " + e.getClass().getSimpleName();
+                  }
+                  String msg = result;
+                  runOnUiThread(() -> {
+                      pending--;
+                      status.setText(pending > 0 ? "Processing " + pending + "…" : msg);
+                  });
+              }
+
+              static Bitmap fit(Bitmap b, int max) {
+                  float k = (float) max / Math.max(b.getWidth(), b.getHeight());
+                  return Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true);
+              }
+
+              void focus() {
+                  if (session == null || facing != CameraCharacteristics.LENS_FACING_BACK) return;
+                  Integer max = info.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
+                  if (max == null || max < 1) return;
+                  try {
+                      Rect r = info.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+                      int size = r.width() / 10;
+                      int cx = Math.max(0, Math.min(r.width() - size, (int) (tapY * r.width()) - size / 2));
+                      int cy = Math.max(0, Math.min(r.height() - size, (int) ((1 - tapX) * r.height()) - size / 2));
+                      CaptureRequest.Builder b = request(CameraDevice.TEMPLATE_PREVIEW);
+                      b.addTarget(surface);
+                      b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO);
+                      b.set(CaptureRequest.CONTROL_AF_REGIONS, new MeteringRectangle[]{new MeteringRectangle(cx, cy, size, size, 1000)});
+                      session.setRepeatingRequest(b.build(), null, handler);
+                      b.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START);
+                      session.capture(b.build(), null, handler);
+                  } catch (Exception e) {
+                      status.setText("Focus failed");
+                  }
+              }
+
+              float[] estimate(Bitmap photo) throws Exception {
+                  if (depth == null) {
+                      try (AssetFileDescriptor fd = getAssets().openFd("midas.tflite");
+                           FileInputStream in = new FileInputStream(fd.getFileDescriptor())) {
+                          depth = new Interpreter(in.getChannel().map(FileChannel.MapMode.READ_ONLY, fd.getStartOffset(), fd.getDeclaredLength()));
+                      }
+                  }
+                  int[] px = new int[256 * 256];
+                  Bitmap.createScaledBitmap(fit(photo, 768), 256, 256, true).getPixels(px, 0, 256, 0, 0, 256, 256);
+                  ByteBuffer in = ByteBuffer.allocateDirect(px.length * 12).order(ByteOrder.nativeOrder());
+                  for (int c : px) {
+                      in.putFloat((Color.red(c) / 255f - .485f) / .229f);
+                      in.putFloat((Color.green(c) / 255f - .456f) / .224f);
+                      in.putFloat((Color.blue(c) / 255f - .406f) / .225f);
+                  }
+                  in.rewind();
+                  ByteBuffer out = ByteBuffer.allocateDirect(px.length * 4).order(ByteOrder.nativeOrder());
+                  depth.run(in, out);
+                  out.rewind();
+                  float[] d = new float[px.length];
+                  float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
+                  for (int i = 0; i < d.length; i++) {
+                      d[i] = out.getFloat();
+                      lo = Math.min(lo, d[i]);
+                      hi = Math.max(hi, d[i]);
+                  }
+                  for (int i = 0; i < d.length; i++) d[i] = (d[i] - lo) / Math.max(1e-6f, hi - lo);
+                  return d;
+              }
+
+              void portraitBlur(Bitmap photo, float x, float y) throws Exception {
+                  float[] d = estimate(photo);
+                  int tx = Math.max(2, Math.min(253, (int) (x * 256)));
+                  int ty = Math.max(2, Math.min(253, (int) (y * 256)));
+                  float[] near = new float[25];
+                  for (int i = 0; i < 25; i++) near[i] = d[(ty + i / 5 - 2) * 256 + tx + i % 5 - 2];
+                  Arrays.sort(near);
+                  float target = near[12];
+                  int[] px = new int[d.length];
+                  for (int i = 0; i < d.length; i++) {
+                      float t = Math.max(0, Math.min(1, (Math.abs(d[i] - target) - .08f) / .22f));
+                      px[i] = (int) ((1 - t * t * (3 - 2 * t)) * 255) << 24;
+                  }
+                  Bitmap alpha = Bitmap.createBitmap(px, 256, 256, Bitmap.Config.ARGB_8888);
+                  int W = photo.getWidth(), H = photo.getHeight();
+                  Rect full = new Rect(0, 0, W, H);
+                  Paint smooth = new Paint(Paint.FILTER_BITMAP_FLAG);
+                  Bitmap sharp = photo.copy(Bitmap.Config.ARGB_8888, true);
+                  Paint cut = new Paint(Paint.FILTER_BITMAP_FLAG);
+                  cut.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+                  new Canvas(sharp).drawBitmap(alpha, null, full, cut);
+                  Bitmap soft = fit(fit(fit(photo, 1024), 384), 128);
+                  Bitmap back = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(soft, soft.getWidth() * 3, soft.getHeight() * 3, true),
+                          W / 3, H / 3, true);
+                  Canvas c = new Canvas(photo);
+                  c.drawBitmap(back, null, full, smooth);
+                  c.drawBitmap(sharp, 0, 0, null);
+                  sharp.recycle();
+              }
+
+              void save(Bitmap b) throws Exception {
+                  ContentValues v = new ContentValues();
+                  v.put(MediaStore.Images.Media.DISPLAY_NAME, "AWAL_" + System.currentTimeMillis() + ".jpg");
+                  v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                  v.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/AwalCamera");
+                  Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                  try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                      b.compress(Bitmap.CompressFormat.JPEG, 97, o);
+                  }
+              }
           }
           EOF
 
-      - name: Download gradle wrapper
+          cat > app/src/main/java/com/awal/camera/GalleryActivity.java <<'EOF'
+          package com.awal.camera;
+
+          import android.app.Activity;
+          import android.content.ContentUris;
+          import android.content.Intent;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.provider.MediaStore;
+          import android.util.Size;
+          import android.view.View;
+          import android.view.ViewGroup;
+          import android.widget.*;
+          import java.util.ArrayList;
+
+          public class GalleryActivity extends Activity {
+              final ArrayList<Uri> items = new ArrayList<>();
+              GridView grid;
+
+              @Override
+              protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  grid = new GridView(this);
+                  grid.setNumColumns(3);
+                  grid.setOnItemClickListener((p, v, i, id) -> {
+                      try {
+                          startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(items.get(i), "image/jpeg")
+                                  .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                      } catch (Exception e) {
+                          Toast.makeText(this, "No photo viewer", Toast.LENGTH_SHORT).show();
+                      }
+                  });
+                  setContentView(grid);
+              }
+
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  items.clear();
+                  try (Cursor c = getContentResolver().query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                          new String[]{MediaStore.Images.Media._ID}, MediaStore.Images.Media.RELATIVE_PATH + " LIKE ?",
+                          new String[]{"Pictures/AwalCamera%"}, MediaStore.Images.Media.DATE_ADDED + " DESC")) {
+                      while (c != null && c.moveToNext())
+                          items.add(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(0)));
+                  }
+                  int size = getResources().getDisplayMetrics().widthPixels / 3;
+                  grid.setAdapter(new BaseAdapter() {
+                      public int getCount() { return items.size(); }
+                      public Object getItem(int i) { return items.get(i); }
+                      public long getItemId(int i) { return i; }
+                      public View getView(int i, View old, ViewGroup parent) {
+                          ImageView v = old != null ? (ImageView) old : new ImageView(GalleryActivity.this);
+                          v.setLayoutParams(new AbsListView.LayoutParams(size, size));
+                          v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                          try {
+                              v.setImageBitmap(getContentResolver().loadThumbnail(items.get(i), new Size(size, size), null));
+                          } catch (Exception e) {
+                              v.setImageDrawable(null);
+                          }
+                          return v;
+                      }
+                  });
+              }
+          }
+          EOF
+
+      - name: Get depth model
         run: |
-          curl -fsSL --retry 3 -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradle/wrapper/gradle-wrapper.jar
-          curl -fsSL --retry 3 -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.2.0/gradlew
+          mkdir -p app/src/main/assets
+          curl -fsSL https://github.com/isl-org/MiDaS/releases/download/v2_1/model_opt.tflite -o app/src/main/assets/midas.tflite
+      - name: Accept licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+      - name: Get wrapper
+        run: |
+          base=https://raw.githubusercontent.com/gradle/gradle/v8.7.0
+          curl -fsSL $base/gradle/wrapper/gradle-wrapper.jar -o gradle/wrapper/gradle-wrapper.jar
+          curl -fsSL $base/gradlew -o gradlew
           chmod +x gradlew
-
-      - name: Build APK
+      - name: Build
         run: ./gradlew assembleDebug --stacktrace
-
       - uses: actions/upload-artifact@v4
         with:
-          name: AwalLauncher-APK
+          name: AwalCamera
           path: app/build/outputs/apk/debug/app-debug.apk
