@@ -103,7 +103,7 @@ jobs:
 
           cat > $R/values/strings.xml <<'EOF'
           <resources>
-              <string name="desc">Hand Pilot shows a pointer and performs taps and swipes from your hand gestures.</string>
+              <string name="desc">Hand Pilot shows a pointer and performs taps and swipes from your head and mouth movements.</string>
           </resources>
           EOF
 
@@ -122,6 +122,7 @@ jobs:
           import android.Manifest;
           import android.app.Activity;
           import android.content.Intent;
+          import android.content.SharedPreferences;
           import android.content.pm.PackageManager;
           import android.os.Build;
           import android.os.Bundle;
@@ -141,7 +142,9 @@ jobs:
                   logo.setImageResource(R.drawable.logo);
                   root.addView(logo, 240, 240);
                   text(root, "Hand Pilot", 28);
-                  text(root, "Open hand: move pointer\nFist + move: swipe\nPinch (OK sign): tap", 17);
+                  text(root, "Move head: move pointer\nOpen + close mouth: tap\nMouth open + move head: swipe", 17);
+                  slider(root, "Motion sensitivity", "sens", 29);
+                  slider(root, "Smoothness", "smooth", 70);
                   button(root, "1. Allow camera", () -> {
                       if (Build.VERSION.SDK_INT >= 33)
                           requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.POST_NOTIFICATIONS}, 1);
@@ -163,6 +166,22 @@ jobs:
                   ScrollView scroll = new ScrollView(this);
                   scroll.addView(root);
                   setContentView(scroll);
+              }
+
+              private void slider(LinearLayout root, String name, String key, int def) {
+                  SharedPreferences cfg = getSharedPreferences("cfg", MODE_PRIVATE);
+                  text(root, name, 15);
+                  SeekBar bar = new SeekBar(this);
+                  bar.setMax(100);
+                  bar.setProgress(cfg.getInt(key, def));
+                  bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                      public void onProgressChanged(SeekBar b, int v, boolean user) {
+                          cfg.edit().putInt(key, v).apply();
+                      }
+                      public void onStartTrackingTouch(SeekBar b) {}
+                      public void onStopTrackingTouch(SeekBar b) {}
+                  });
+                  root.addView(bar, -1, -2);
               }
 
               private void text(LinearLayout root, String s, int size) {
@@ -205,14 +224,14 @@ jobs:
           import com.google.mediapipe.tasks.components.containers.NormalizedLandmark;
           import com.google.mediapipe.tasks.core.BaseOptions;
           import com.google.mediapipe.tasks.vision.core.RunningMode;
-          import com.google.mediapipe.tasks.vision.handlandmarker.*;
+          import com.google.mediapipe.tasks.vision.facelandmarker.*;
           import java.util.List;
           import java.util.concurrent.*;
 
           public class CamService extends LifecycleService {
               private final ExecutorService exec = Executors.newSingleThreadExecutor();
               private final Handler main = new Handler(Looper.getMainLooper());
-              private HandLandmarker detector;
+              private FaceLandmarker detector;
               private ProcessCameraProvider provider;
               private boolean started, destroyed;
 
@@ -223,25 +242,33 @@ jobs:
                       stopSelf();
                       return START_NOT_STICKY;
                   }
+                  if (intent != null && "center".equals(intent.getAction())) {
+                      if (PointerService.instance != null) PointerService.instance.recenter();
+                      return START_NOT_STICKY;
+                  }
                   if (started) return START_NOT_STICKY;
                   started = true;
                   getSystemService(NotificationManager.class).createNotificationChannel(
                           new NotificationChannel("cam", "Hand Pilot", NotificationManager.IMPORTANCE_LOW));
                   PendingIntent stop = PendingIntent.getService(this, 0,
                           new Intent(this, CamService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
+                  if (PointerService.instance != null) PointerService.instance.recenter();
+                  PendingIntent center = PendingIntent.getService(this, 1,
+                          new Intent(this, CamService.class).setAction("center"), PendingIntent.FLAG_IMMUTABLE);
                   Notification n = new Notification.Builder(this, "cam")
                           .setSmallIcon(R.drawable.logo)
                           .setContentTitle("Hand Pilot is running")
                           .setContentText("Tap to stop")
                           .setContentIntent(stop)
+                          .addAction(new Notification.Action.Builder(null, "Recenter", center).build())
                           .build();
                   if (Build.VERSION.SDK_INT >= 30) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
                   else startForeground(1, n);
                   try {
-                      detector = HandLandmarker.createFromOptions(this, HandLandmarker.HandLandmarkerOptions.builder()
-                              .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+                      detector = FaceLandmarker.createFromOptions(this, FaceLandmarker.FaceLandmarkerOptions.builder()
+                              .setBaseOptions(BaseOptions.builder().setModelAssetPath("face_landmarker.task").build())
                               .setRunningMode(RunningMode.VIDEO)
-                              .setNumHands(1)
+                              .setNumFaces(1)
                               .build());
                       startCamera();
                   } catch (Exception e) {
@@ -278,27 +305,21 @@ jobs:
                       m.postRotate(proxy.getImageInfo().getRotationDegrees());
                       m.postScale(-1, 1);
                       Bitmap bmp = Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true);
-                      HandLandmarkerResult result = detector.detectForVideo(
+                      FaceLandmarkerResult result = detector.detectForVideo(
                               new BitmapImageBuilder(bmp).build(), SystemClock.uptimeMillis());
-                      if (result.landmarks().isEmpty()) {
+                      if (result.faceLandmarks().isEmpty()) {
                           main.post(() -> { if (PointerService.instance != null) PointerService.instance.lost(); });
                           return;
                       }
-                      List<NormalizedLandmark> p = result.landmarks().get(0);
+                      List<NormalizedLandmark> p = result.faceLandmarks().get(0);
                       int w = bmp.getWidth(), h = bmp.getHeight();
-                      int folded = 0, others = 0;
-                      for (int tip = 8; tip <= 20; tip += 4) {
-                          if (dist(p, tip, 0, w, h) < dist(p, tip - 2, 0, w, h)) {
-                              folded++;
-                              if (tip > 8) others++;
-                          }
-                      }
-                      float pinch = others == 0 ? dist(p, 4, 8, w, h) / dist(p, 0, 9, w, h) : 9f;
-                      float x = p.get(9).x(), y = p.get(9).y();
-                      int f = folded;
+                      float face = dist(p, 234, 454, w, h);
+                      float x = (p.get(1).x() - (p.get(234).x() + p.get(454).x()) / 2) * w / face;
+                      float y = (p.get(1).y() - (p.get(234).y() + p.get(454).y()) / 2) * h / face;
+                      float mouth = dist(p, 13, 14, w, h) / dist(p, 61, 291, w, h);
                       main.post(() -> {
                           if (!destroyed && PointerService.instance != null)
-                              PointerService.instance.onHand(x, y, f, pinch);
+                              PointerService.instance.onFace(x, y, mouth);
                       });
                   } catch (Exception e) {
                       Log.e("HandPilot", "frame", e);
@@ -329,7 +350,9 @@ jobs:
           import android.accessibilityservice.AccessibilityService;
           import android.accessibilityservice.GestureDescription;
           import android.content.Intent;
+          import android.content.SharedPreferences;
           import android.graphics.*;
+          import android.os.SystemClock;
           import android.util.DisplayMetrics;
           import android.view.*;
           import android.view.accessibility.AccessibilityEvent;
@@ -339,9 +362,10 @@ jobs:
               private WindowManager wm;
               private View pointer;
               private WindowManager.LayoutParams lp;
-              private float px, py, anchorX, anchorY;
-              private int sw, sh, fistFrames;
-              private boolean anchored, swiped, pinched, visible;
+              private float px, py, anchorX, anchorY, zeroX, zeroY;
+              private int sw, sh;
+              private long calibAt;
+              private boolean calibrated, mouthOpen, swiped, visible;
 
               @Override
               protected void onServiceConnected() {
@@ -381,50 +405,65 @@ jobs:
                   wm.addView(pointer, lp);
               }
 
-              void onHand(float x, float y, int folded, float pinch) {
+              void recenter() {
+                  calibAt = 0;
+                  calibrated = false;
+                  mouthOpen = false;
+              }
+
+              void onFace(float x, float y, float mouth) {
                   DisplayMetrics d = new DisplayMetrics();
                   wm.getDefaultDisplay().getRealMetrics(d);
                   sw = d.widthPixels;
                   sh = d.heightPixels;
-                  float tx = clamp((x - 0.2f) / 0.6f, 0, 1) * (sw - 1);
-                  float ty = clamp((y - 0.25f) / 0.5f, 0, 1) * (sh - 1);
+                  SharedPreferences cfg = getSharedPreferences("cfg", MODE_PRIVATE);
+                  float sens = 0.4f + cfg.getInt("sens", 29) * 0.021f;
+                  float alpha = 1f - cfg.getInt("smooth", 70) * 0.0085f;
                   if (!visible) {
-                      px = tx;
-                      py = ty;
                       visible = true;
                       pointer.setVisibility(View.VISIBLE);
                   }
-                  if (folded == 4) {
-                      if (++fistFrames >= 3) {
-                          if (!anchored) {
-                              anchored = true;
-                              anchorX = x;
-                              anchorY = y;
-                          } else if (!swiped) {
-                              float dx = x - anchorX, dy = y - anchorY;
-                              if (Math.max(Math.abs(dx), Math.abs(dy)) > 0.1f) {
-                                  swiped = true;
-                                  swipe(dx, dy);
-                              }
-                          }
+                  if (!calibrated) {
+                      long now = SystemClock.uptimeMillis();
+                      if (calibAt == 0) calibAt = now + 1500;
+                      px = sw / 2f;
+                      py = sh / 2f;
+                      move();
+                      if (now >= calibAt) {
+                          calibrated = true;
+                          zeroX = x;
+                          zeroY = y;
                       }
                       return;
                   }
-                  if (folded >= 2) return;
-                  fistFrames = 0;
-                  anchored = false;
-                  swiped = false;
-                  if (pinch < 0.3f) {
-                      if (!pinched) {
-                          pinched = true;
-                          gesture(px, py, px, py, 60);
+                  if (!mouthOpen && mouth > 0.45f) {
+                      mouthOpen = true;
+                      swiped = false;
+                      anchorX = x;
+                      anchorY = y;
+                  }
+                  if (mouthOpen) {
+                      float dx = x - anchorX, dy = y - anchorY;
+                      if (!swiped && (Math.abs(dx) * sens > 0.07f || Math.abs(dy) * sens > 0.045f)) {
+                          swiped = true;
+                          boolean horizontal = Math.abs(dx) / 0.07f > Math.abs(dy) / 0.045f;
+                          swipe(horizontal ? Math.signum(dx) : 0, horizontal ? 0 : Math.signum(dy));
+                      }
+                      if (mouth < 0.25f) {
+                          mouthOpen = false;
+                          if (!swiped) gesture(px, py, px, py, 60);
                       }
                       return;
                   }
-                  if (pinch < 0.5f) return;
-                  pinched = false;
-                  px += (tx - px) * 0.35f;
-                  py += (ty - py) * 0.35f;
+                  if (mouth > 0.25f) return;
+                  float tx = clamp(sw / 2f + (x - zeroX) * sens * 4f * sw, 0, sw - 1);
+                  float ty = clamp(sh / 2f + (y - zeroY) * sens * 7f * sh, 0, sh - 1);
+                  px += (tx - px) * alpha;
+                  py += (ty - py) * alpha;
+                  move();
+              }
+
+              private void move() {
                   lp.x = (int) px;
                   lp.y = (int) py;
                   wm.updateViewLayout(pointer, lp);
@@ -461,10 +500,7 @@ jobs:
 
               void lost() {
                   visible = false;
-                  anchored = false;
-                  swiped = false;
-                  pinched = false;
-                  fistFrames = 0;
+                  mouthOpen = false;
                   if (pointer != null) pointer.setVisibility(View.GONE);
               }
 
@@ -485,7 +521,7 @@ jobs:
           }
           EOF
 
-          curl -fsSL -o app/src/main/assets/hand_landmarker.task https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+          curl -fsSL -o app/src/main/assets/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
           curl -fsSL -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradlew
           curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/wrapper/gradle-wrapper.jar
           chmod +x gradlew
