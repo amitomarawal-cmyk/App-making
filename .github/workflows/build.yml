@@ -1,7 +1,5 @@
-name: Build HandPilot APK
-on:
-  push:
-  workflow_dispatch:
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -11,16 +9,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Accept licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - name: Create project
         run: |
-          J=app/src/main/java/com/awal/handpilot
-          R=app/src/main/res
-          mkdir -p $J $R/drawable $R/xml $R/values app/src/main/assets gradle/wrapper
+          P=app/src/main
+          J=$P/java/com/awal/wallflow
+          mkdir -p $J $P/res/drawable $P/res/drawable-anydpi-v26 gradle/wrapper
 
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "HandPilot"
+          rootProject.name = "WallFlow"
           include ':app'
           EOF
 
@@ -28,176 +28,411 @@ jobs:
           plugins { id 'com.android.application' version '8.5.2' apply false }
           EOF
 
-          cat > gradle.properties <<'EOF'
-          android.useAndroidX=true
-          org.gradle.jvmargs=-Xmx3g
-          EOF
-
-          cat > gradle/wrapper/gradle-wrapper.properties <<'EOF'
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
-          EOF
-
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
           android {
-              namespace 'com.awal.handpilot'
+              namespace 'com.awal.wallflow'
               compileSdk 34
               defaultConfig {
-                  applicationId 'com.awal.handpilot'
-                  minSdk 26
+                  applicationId 'com.awal.wallflow'
+                  minSdk 24
                   targetSdk 34
                   versionCode 1
                   versionName '1.0'
               }
-              androidResources { noCompress 'task' }
               compileOptions {
+                  encoding 'UTF-8'
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
               }
           }
-          dependencies {
-              implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
-              implementation 'androidx.lifecycle:lifecycle-service:2.7.0'
-              implementation 'androidx.camera:camera-camera2:1.3.4'
-              implementation 'androidx.camera:camera-lifecycle:1.3.4'
-              implementation 'com.google.mediapipe:tasks-vision:0.10.14'
-          }
           EOF
 
-          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          cat > $P/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.CAMERA"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA"/>
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-              <uses-feature android:name="android.hardware.camera.any"/>
-              <application android:label="Hand Pilot" android:icon="@drawable/logo"
-                  android:theme="@android:style/Theme.Material.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true">
+              <uses-permission android:name="android.permission.SET_WALLPAPER"/>
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+              <application android:label="WallFlow" android:icon="@drawable/ic_logo" android:theme="@android:style/Theme.Material.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
                   </activity>
-                  <service android:name=".CamService" android:exported="false"
-                      android:foregroundServiceType="camera"/>
-                  <service android:name=".PointerService" android:exported="true"
-                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+                  <receiver android:name=".ChangeReceiver" android:exported="false">
                       <intent-filter>
-                          <action android:name="android.accessibilityservice.AccessibilityService"/>
+                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                       </intent-filter>
-                      <meta-data android:name="android.accessibilityservice"
-                          android:resource="@xml/access"/>
-                  </service>
+                  </receiver>
               </application>
           </manifest>
           EOF
 
-          cat > $R/xml/access.xml <<'EOF'
-          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-              android:accessibilityEventTypes="typeWindowStateChanged"
-              android:accessibilityFeedbackType="feedbackGeneric"
-              android:canPerformGestures="true"
-              android:description="@string/desc"/>
-          EOF
-
-          cat > $R/values/strings.xml <<'EOF'
-          <resources>
-              <string name="desc">Hand Pilot shows a pointer and performs taps and swipes from your head and mouth movements.</string>
-          </resources>
-          EOF
-
-          cat > $R/drawable/logo.xml <<'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#5B3DF5" android:pathData="M54,4a50,50 0,1 1,-0.1 0z"/>
-              <path android:fillColor="#FFFFFF" android:pathData="M34,28L34,80L47,68L56,88L66,83L57,64L75,64z"/>
+          cat > $P/res/drawable/ic_fg.xml <<'EOF'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#FFFFFF" android:pathData="M34,30h40v48h-40z"/>
+              <path android:fillColor="#FFC107" android:pathData="M60,38a6,6 0,1 0,0.1 0z"/>
+              <path android:fillColor="#2E7D32" android:pathData="M37,74l13,-20l9,13l5,-6l7,13z"/>
           </vector>
           EOF
 
-          cat > $J/MainActivity.java <<'EOF'
-          package com.awal.handpilot;
+          cat > $P/res/drawable/ic_logo.xml <<'EOF'
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item><shape><solid android:color="#5E35B1"/></shape></item>
+              <item android:drawable="@drawable/ic_fg"/>
+          </layer-list>
+          EOF
 
-          import android.Manifest;
-          import android.app.Activity;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.content.pm.PackageManager;
-          import android.os.Build;
-          import android.os.Bundle;
-          import android.provider.Settings;
-          import android.view.Gravity;
+          cat > $P/res/drawable-anydpi-v26/ic_logo.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@android:color/holo_purple"/>
+              <foreground android:drawable="@drawable/ic_fg"/>
+          </adaptive-icon>
+          EOF
+
+          cat > $J/Wall.java <<'EOF'
+          package com.awal.wallflow;
+
+          import android.app.*;
+          import android.content.*;
+          import android.graphics.*;
+          import java.io.File;
+          import java.util.Arrays;
+
+          final class Wall {
+              static SharedPreferences prefs(Context c) {
+                  return c.getSharedPreferences("w", Context.MODE_PRIVATE);
+              }
+
+              static File dir(Context c) {
+                  File d = new File(c.getFilesDir(), "walls");
+                  d.mkdirs();
+                  return d;
+              }
+
+              static File[] list(Context c) {
+                  File[] f = dir(c).listFiles((d, n) -> n.endsWith(".jpg"));
+                  if (f == null) return new File[0];
+                  Arrays.sort(f);
+                  return f;
+              }
+
+              static synchronized boolean next(Context c) {
+                  File[] f = list(c);
+                  if (f.length == 0) return false;
+                  int i = prefs(c).getInt("i", 0) % f.length;
+                  int t = prefs(c).getInt("t", 0);
+                  int which = t == 1 ? WallpaperManager.FLAG_SYSTEM
+                          : t == 2 ? WallpaperManager.FLAG_LOCK
+                          : WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK;
+                  try {
+                      Bitmap b = BitmapFactory.decodeFile(f[i].getPath());
+                      prefs(c).edit().putInt("i", (i + 1) % f.length).apply();
+                      if (b == null) return false;
+                      WallpaperManager.getInstance(c).setBitmap(b, null, true, which);
+                      b.recycle();
+                      return true;
+                  } catch (Exception | OutOfMemoryError e) {
+                      return false;
+                  }
+              }
+
+              static PendingIntent alarm(Context c, int flag) {
+                  return PendingIntent.getBroadcast(c, 1, new Intent(c, ChangeReceiver.class),
+                          flag | PendingIntent.FLAG_IMMUTABLE);
+              }
+
+              static void schedule(Context c) {
+                  long at = System.currentTimeMillis() + prefs(c).getInt("min", 60) * 60000L;
+                  c.getSystemService(AlarmManager.class).setAndAllowWhileIdle(
+                          AlarmManager.RTC_WAKEUP, at, alarm(c, PendingIntent.FLAG_UPDATE_CURRENT));
+              }
+
+              static void cancel(Context c) {
+                  PendingIntent p = alarm(c, PendingIntent.FLAG_NO_CREATE);
+                  if (p == null) return;
+                  c.getSystemService(AlarmManager.class).cancel(p);
+                  p.cancel();
+              }
+          }
+          EOF
+
+          cat > $J/ChangeReceiver.java <<'EOF'
+          package com.awal.wallflow;
+
+          import android.content.*;
+
+          public class ChangeReceiver extends BroadcastReceiver {
+              @Override
+              public void onReceive(Context c, Intent in) {
+                  if (!Wall.prefs(c).getBoolean("on", false)) return;
+                  if (in.getAction() != null) {
+                      Wall.schedule(c);
+                      return;
+                  }
+                  Wall.schedule(c);
+                  PendingResult r = goAsync();
+                  new Thread(() -> {
+                      Wall.next(c.getApplicationContext());
+                      r.finish();
+                  }).start();
+              }
+          }
+          EOF
+
+          cat > $J/MainActivity.java <<'EOF'
+          package com.awal.wallflow;
+
+          import android.app.*;
+          import android.content.*;
+          import android.graphics.*;
+          import android.media.ExifInterface;
+          import android.net.Uri;
+          import android.os.*;
+          import android.text.InputType;
+          import android.util.DisplayMetrics;
+          import android.view.*;
           import android.widget.*;
+          import java.io.*;
+          import java.util.*;
 
           public class MainActivity extends Activity {
+              private final int[] minutes = {60, 120, 360, 720, 1440, 0};
+              private Spinner interval, target;
+              private EditText custom;
+              private TextView status;
+              private File[] files = new File[0];
+              private BaseAdapter adapter;
+              private boolean busy;
+
               @Override
               protected void onCreate(Bundle b) {
                   super.onCreate(b);
                   LinearLayout root = new LinearLayout(this);
                   root.setOrientation(LinearLayout.VERTICAL);
-                  root.setGravity(Gravity.CENTER_HORIZONTAL);
-                  root.setPadding(48, 80, 48, 48);
-                  ImageView logo = new ImageView(this);
-                  logo.setImageResource(R.drawable.logo);
-                  root.addView(logo, 240, 240);
-                  text(root, "Hand Pilot", 28);
-                  text(root, "Move head: move pointer\nOpen + close mouth: tap\nMouth open + move head: swipe", 17);
-                  slider(root, "Motion sensitivity", "sens", 29);
-                  slider(root, "Smoothness", "smooth", 70);
-                  button(root, "1. Allow camera", () -> {
-                      if (Build.VERSION.SDK_INT >= 33)
-                          requestPermissions(new String[]{Manifest.permission.CAMERA, Manifest.permission.POST_NOTIFICATIONS}, 1);
-                      else
-                          requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
-                  });
-                  button(root, "2. Enable accessibility", () ->
-                          startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
-                  button(root, "3. Start", () -> {
-                      if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
-                          toast("Allow camera first");
-                      else if (PointerService.instance == null)
-                          toast("Enable accessibility first");
-                      else
-                          startForegroundService(new Intent(this, CamService.class));
-                  });
-                  button(root, "Stop", () -> stopService(new Intent(this, CamService.class)));
-                  text(root, "Creator: Mohammod Abdul Awal\nDept. of English, National University\nawal.sorkar.144@gmail.com", 14);
-                  ScrollView scroll = new ScrollView(this);
-                  scroll.addView(root);
-                  setContentView(scroll);
-              }
+                  root.setPadding(32, 32, 32, 16);
 
-              private void slider(LinearLayout root, String name, String key, int def) {
-                  SharedPreferences cfg = getSharedPreferences("cfg", MODE_PRIVATE);
-                  text(root, name, 15);
-                  SeekBar bar = new SeekBar(this);
-                  bar.setMax(100);
-                  bar.setProgress(cfg.getInt(key, def));
-                  bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-                      public void onProgressChanged(SeekBar b, int v, boolean user) {
-                          cfg.edit().putInt(key, v).apply();
+                  text(root, "WallFlow", 26);
+                  text(root, "Creator: Mohammod Abdul Awal\nDept. of English, National University\nawal.sorkar.144@gmail.com", 12);
+                  button(root, "ছবি ইম্পোর্ট করুন", v -> pick());
+                  interval = spinner(root, "১ ঘণ্টা পর পর", "২ ঘণ্টা পর পর", "৬ ঘণ্টা পর পর", "১২ ঘণ্টা পর পর", "১ দিন পর পর", "নিজের ইচ্ছামতো (মিনিট)");
+                  custom = new EditText(this);
+                  custom.setInputType(InputType.TYPE_CLASS_NUMBER);
+                  custom.setHint("মিনিট লিখুন (কমপক্ষে ১৫)");
+                  root.addView(custom);
+                  target = spinner(root, "হোম ও লক স্ক্রিন", "শুধু হোম স্ক্রিন", "শুধু লক স্ক্রিন");
+
+                  LinearLayout row = new LinearLayout(this);
+                  root.addView(row);
+                  weighted(row, "চালু", v -> start());
+                  weighted(row, "বন্ধ", v -> stop());
+                  weighted(row, "পরেরটা", v -> change());
+                  status = text(root, "", 14);
+
+                  GridView grid = new GridView(this);
+                  grid.setNumColumns(3);
+                  grid.setHorizontalSpacing(8);
+                  grid.setVerticalSpacing(8);
+                  adapter = new BaseAdapter() {
+                      public int getCount() { return files.length; }
+                      public Object getItem(int i) { return files[i]; }
+                      public long getItemId(int i) { return i; }
+                      public View getView(int i, View old, ViewGroup parent) {
+                          ImageView v = old != null ? (ImageView) old : new ImageView(MainActivity.this);
+                          v.setLayoutParams(new AbsListView.LayoutParams(-1, 420));
+                          v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                          BitmapFactory.Options o = new BitmapFactory.Options();
+                          o.inSampleSize = 6;
+                          v.setImageBitmap(BitmapFactory.decodeFile(files[i].getPath(), o));
+                          return v;
                       }
-                      public void onStartTrackingTouch(SeekBar b) {}
-                      public void onStopTrackingTouch(SeekBar b) {}
+                  };
+                  grid.setAdapter(adapter);
+                  grid.setOnItemClickListener((p, v, i, id) -> {
+                      Wall.prefs(this).edit().putInt("i", i).apply();
+                      change();
                   });
-                  root.addView(bar, -1, -2);
+                  grid.setOnItemLongClickListener((p, v, i, id) -> {
+                      new AlertDialog.Builder(this).setMessage("ছবিটি মুছবেন?")
+                              .setPositiveButton("হ্যাঁ", (d, w) -> remove(i))
+                              .setNegativeButton("না", null).show();
+                      return true;
+                  });
+                  root.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
+                  setContentView(root);
+
+                  int saved = Wall.prefs(this).getInt("min", 60);
+                  int pos = minutes.length - 1;
+                  for (int i = 0; i < minutes.length - 1; i++) if (minutes[i] == saved) pos = i;
+                  interval.setSelection(pos);
+                  if (pos == minutes.length - 1) custom.setText(String.valueOf(saved));
+                  target.setSelection(Wall.prefs(this).getInt("t", 0));
+                  interval.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                      public void onItemSelected(AdapterView<?> p, View v, int i, long id) {
+                          custom.setVisibility(minutes[i] == 0 ? View.VISIBLE : View.GONE);
+                      }
+                      public void onNothingSelected(AdapterView<?> p) {}
+                  });
               }
 
-              private void text(LinearLayout root, String s, int size) {
+              @Override
+              protected void onResume() {
+                  super.onResume();
+                  if (Wall.prefs(this).getBoolean("on", false) && Wall.alarm(this, PendingIntent.FLAG_NO_CREATE) == null)
+                      Wall.schedule(this);
+                  refresh();
+              }
+
+              private TextView text(LinearLayout p, String s, int size) {
                   TextView t = new TextView(this);
                   t.setText(s);
                   t.setTextSize(size);
                   t.setGravity(Gravity.CENTER);
-                  t.setPadding(0, 24, 0, 24);
-                  root.addView(t);
+                  p.addView(t);
+                  return t;
               }
 
-              private void button(LinearLayout root, String s, Runnable r) {
-                  Button btn = new Button(this);
-                  btn.setText(s);
-                  btn.setOnClickListener(v -> r.run());
-                  root.addView(btn, -1, -2);
+              private void button(LinearLayout p, String s, View.OnClickListener l) {
+                  Button x = new Button(this);
+                  x.setText(s);
+                  x.setOnClickListener(l);
+                  p.addView(x);
+              }
+
+              private void weighted(LinearLayout p, String s, View.OnClickListener l) {
+                  Button x = new Button(this);
+                  x.setText(s);
+                  x.setOnClickListener(l);
+                  p.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
+              }
+
+              private Spinner spinner(LinearLayout p, String... items) {
+                  Spinner s = new Spinner(this);
+                  s.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, items));
+                  p.addView(s);
+                  return s;
+              }
+
+              private void refresh() {
+                  files = Wall.list(this);
+                  adapter.notifyDataSetChanged();
+                  boolean on = Wall.prefs(this).getBoolean("on", false);
+                  status.setText("মোট ছবি: " + files.length + (on ? "  •  চালু আছে" : "  •  বন্ধ"));
+              }
+
+              private void start() {
+                  if (files.length == 0) { toast("আগে ছবি দিন"); return; }
+                  int m = minutes[interval.getSelectedItemPosition()];
+                  if (m == 0) {
+                      try { m = Integer.parseInt(custom.getText().toString()); }
+                      catch (NumberFormatException e) { m = 0; }
+                      if (m < 15) { toast("কমপক্ষে ১৫ মিনিট দিন"); return; }
+                  }
+                  Wall.prefs(this).edit().putInt("min", m).putBoolean("on", true).apply();
+                  Wall.schedule(this);
+                  change();
+              }
+
+              private void stop() {
+                  Wall.prefs(this).edit().putBoolean("on", false).apply();
+                  Wall.cancel(this);
+                  refresh();
+              }
+
+              private void change() {
+                  Wall.prefs(this).edit().putInt("t", target.getSelectedItemPosition()).apply();
+                  new Thread(() -> {
+                      boolean ok = Wall.next(getApplicationContext());
+                      runOnUiThread(() -> {
+                          toast(ok ? "ওয়ালপেপার বদলেছে" : "বদলানো যায়নি");
+                          refresh();
+                      });
+                  }).start();
+              }
+
+              private void remove(int i) {
+                  if (i >= files.length) return;
+                  int next = Wall.prefs(this).getInt("i", 0);
+                  if (i < next) Wall.prefs(this).edit().putInt("i", next - 1).apply();
+                  files[i].delete();
+                  refresh();
+              }
+
+              private void pick() {
+                  if (busy) return;
+                  Intent in = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
+                          .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                  startActivityForResult(Intent.createChooser(in, "ছবি বাছুন"), 1);
+              }
+
+              @Override
+              protected void onActivityResult(int req, int res, Intent data) {
+                  if (req != 1 || res != RESULT_OK || data == null) return;
+                  List<Uri> uris = new ArrayList<>();
+                  ClipData clip = data.getClipData();
+                  if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
+                  else if (data.getData() != null) uris.add(data.getData());
+                  DisplayMetrics dm = new DisplayMetrics();
+                  getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+                  int w = Math.min(dm.widthPixels, dm.heightPixels);
+                  int h = Math.max(dm.widthPixels, dm.heightPixels);
+                  long stamp = System.currentTimeMillis();
+                  busy = true;
+                  status.setText("ক্রপ হচ্ছে...");
+                  new Thread(() -> {
+                      int failed = 0;
+                      for (int i = 0; i < uris.size(); i++) {
+                          try { save(uris.get(i), w, h, String.format(Locale.US, "%d_%04d.jpg", stamp, i)); }
+                          catch (Exception | OutOfMemoryError e) { failed++; }
+                      }
+                      int f = failed;
+                      runOnUiThread(() -> {
+                          busy = false;
+                          refresh();
+                          if (f > 0) toast(f + "টি ছবি নেওয়া যায়নি");
+                      });
+                  }).start();
+              }
+
+              private void save(Uri u, int w, int h, String name) throws IOException {
+                  int turn = 0;
+                  try (InputStream in = getContentResolver().openInputStream(u)) {
+                      int o = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
+                      turn = o == 6 ? 90 : o == 3 ? 180 : o == 8 ? 270 : 0;
+                  } catch (IOException ignored) {}
+                  BitmapFactory.Options o = new BitmapFactory.Options();
+                  o.inJustDecodeBounds = true;
+                  try (InputStream in = getContentResolver().openInputStream(u)) {
+                      BitmapFactory.decodeStream(in, null, o);
+                  }
+                  int bw = turn % 180 == 0 ? o.outWidth : o.outHeight;
+                  int bh = turn % 180 == 0 ? o.outHeight : o.outWidth;
+                  o.inSampleSize = 1;
+                  while (bw / (o.inSampleSize * 2) >= w && bh / (o.inSampleSize * 2) >= h) o.inSampleSize *= 2;
+                  o.inJustDecodeBounds = false;
+                  Bitmap src;
+                  try (InputStream in = getContentResolver().openInputStream(u)) {
+                      src = BitmapFactory.decodeStream(in, null, o);
+                  }
+                  if (src == null) throw new IOException("decode");
+                  if (turn != 0) {
+                      Matrix m = new Matrix();
+                      m.postRotate(turn);
+                      src = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
+                  }
+                  float scale = Math.max((float) w / src.getWidth(), (float) h / src.getHeight());
+                  int cw = Math.min(src.getWidth(), Math.round(w / scale));
+                  int ch = Math.min(src.getHeight(), Math.round(h / scale));
+                  int x = (src.getWidth() - cw) / 2, y = (src.getHeight() - ch) / 2;
+                  Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                  new Canvas(out).drawBitmap(src, new Rect(x, y, x + cw, y + ch), new Rect(0, 0, w, h),
+                          new Paint(Paint.FILTER_BITMAP_FLAG));
+                  try (FileOutputStream os = new FileOutputStream(new File(Wall.dir(this), name))) {
+                      out.compress(Bitmap.CompressFormat.JPEG, 92, os);
+                  }
+                  src.recycle();
+                  out.recycle();
               }
 
               private void toast(String s) {
@@ -205,331 +440,16 @@ jobs:
               }
           }
           EOF
-
-          cat > $J/CamService.java <<'EOF'
-          package com.awal.handpilot;
-
-          import android.app.*;
-          import android.content.Intent;
-          import android.content.pm.ServiceInfo;
-          import android.graphics.Bitmap;
-          import android.graphics.Matrix;
-          import android.os.*;
-          import android.util.Log;
-          import androidx.camera.core.*;
-          import androidx.camera.lifecycle.ProcessCameraProvider;
-          import androidx.lifecycle.LifecycleService;
-          import com.google.common.util.concurrent.ListenableFuture;
-          import com.google.mediapipe.framework.image.BitmapImageBuilder;
-          import com.google.mediapipe.tasks.components.containers.NormalizedLandmark;
-          import com.google.mediapipe.tasks.core.BaseOptions;
-          import com.google.mediapipe.tasks.vision.core.RunningMode;
-          import com.google.mediapipe.tasks.vision.facelandmarker.*;
-          import java.util.List;
-          import java.util.concurrent.*;
-
-          public class CamService extends LifecycleService {
-              private final ExecutorService exec = Executors.newSingleThreadExecutor();
-              private final Handler main = new Handler(Looper.getMainLooper());
-              private FaceLandmarker detector;
-              private ProcessCameraProvider provider;
-              private boolean started, destroyed;
-
-              @Override
-              public int onStartCommand(Intent intent, int flags, int id) {
-                  super.onStartCommand(intent, flags, id);
-                  if (intent != null && "stop".equals(intent.getAction())) {
-                      stopSelf();
-                      return START_NOT_STICKY;
-                  }
-                  if (intent != null && "center".equals(intent.getAction())) {
-                      if (PointerService.instance != null) PointerService.instance.recenter();
-                      return START_NOT_STICKY;
-                  }
-                  if (started) return START_NOT_STICKY;
-                  started = true;
-                  getSystemService(NotificationManager.class).createNotificationChannel(
-                          new NotificationChannel("cam", "Hand Pilot", NotificationManager.IMPORTANCE_LOW));
-                  PendingIntent stop = PendingIntent.getService(this, 0,
-                          new Intent(this, CamService.class).setAction("stop"), PendingIntent.FLAG_IMMUTABLE);
-                  if (PointerService.instance != null) PointerService.instance.recenter();
-                  PendingIntent center = PendingIntent.getService(this, 1,
-                          new Intent(this, CamService.class).setAction("center"), PendingIntent.FLAG_IMMUTABLE);
-                  Notification n = new Notification.Builder(this, "cam")
-                          .setSmallIcon(R.drawable.logo)
-                          .setContentTitle("Hand Pilot is running")
-                          .setContentText("Tap to stop")
-                          .setContentIntent(stop)
-                          .addAction(new Notification.Action.Builder(null, "Recenter", center).build())
-                          .build();
-                  if (Build.VERSION.SDK_INT >= 30) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
-                  else startForeground(1, n);
-                  try {
-                      detector = FaceLandmarker.createFromOptions(this, FaceLandmarker.FaceLandmarkerOptions.builder()
-                              .setBaseOptions(BaseOptions.builder().setModelAssetPath("face_landmarker.task").build())
-                              .setRunningMode(RunningMode.VIDEO)
-                              .setNumFaces(1)
-                              .build());
-                      startCamera();
-                  } catch (Exception e) {
-                      Log.e("HandPilot", "init", e);
-                      stopSelf();
-                  }
-                  return START_NOT_STICKY;
-              }
-
-              private void startCamera() {
-                  ListenableFuture<ProcessCameraProvider> future = ProcessCameraProvider.getInstance(this);
-                  future.addListener(() -> {
-                      if (destroyed) return;
-                      try {
-                          provider = future.get();
-                          ImageAnalysis analysis = new ImageAnalysis.Builder()
-                                  .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                                  .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                                  .build();
-                          analysis.setAnalyzer(exec, this::analyze);
-                          provider.bindToLifecycle(this, CameraSelector.DEFAULT_FRONT_CAMERA, analysis);
-                      } catch (Exception e) {
-                          Log.e("HandPilot", "camera", e);
-                          stopSelf();
-                      }
-                  }, getMainExecutor());
-              }
-
-              private void analyze(ImageProxy proxy) {
-                  try {
-                      if (destroyed) return;
-                      Bitmap raw = proxy.toBitmap();
-                      Matrix m = new Matrix();
-                      m.postRotate(proxy.getImageInfo().getRotationDegrees());
-                      m.postScale(-1, 1);
-                      Bitmap bmp = Bitmap.createBitmap(raw, 0, 0, raw.getWidth(), raw.getHeight(), m, true);
-                      FaceLandmarkerResult result = detector.detectForVideo(
-                              new BitmapImageBuilder(bmp).build(), SystemClock.uptimeMillis());
-                      if (result.faceLandmarks().isEmpty()) {
-                          main.post(() -> { if (PointerService.instance != null) PointerService.instance.lost(); });
-                          return;
-                      }
-                      List<NormalizedLandmark> p = result.faceLandmarks().get(0);
-                      int w = bmp.getWidth(), h = bmp.getHeight();
-                      float face = dist(p, 234, 454, w, h);
-                      float x = (p.get(1).x() - (p.get(234).x() + p.get(454).x()) / 2) * w / face;
-                      float y = (p.get(1).y() - (p.get(234).y() + p.get(454).y()) / 2) * h / face;
-                      float mouth = dist(p, 13, 14, w, h) / dist(p, 61, 291, w, h);
-                      main.post(() -> {
-                          if (!destroyed && PointerService.instance != null)
-                              PointerService.instance.onFace(x, y, mouth);
-                      });
-                  } catch (Exception e) {
-                      Log.e("HandPilot", "frame", e);
-                  } finally {
-                      proxy.close();
-                  }
-              }
-
-              private float dist(List<NormalizedLandmark> p, int a, int b, int w, int h) {
-                  return (float) Math.hypot((p.get(a).x() - p.get(b).x()) * w, (p.get(a).y() - p.get(b).y()) * h);
-              }
-
-              @Override
-              public void onDestroy() {
-                  destroyed = true;
-                  if (provider != null) provider.unbindAll();
-                  exec.execute(() -> { if (detector != null) detector.close(); });
-                  exec.shutdown();
-                  if (PointerService.instance != null) PointerService.instance.lost();
-                  super.onDestroy();
-              }
-          }
-          EOF
-
-          cat > $J/PointerService.java <<'EOF'
-          package com.awal.handpilot;
-
-          import android.accessibilityservice.AccessibilityService;
-          import android.accessibilityservice.GestureDescription;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.graphics.*;
-          import android.os.SystemClock;
-          import android.util.DisplayMetrics;
-          import android.view.*;
-          import android.view.accessibility.AccessibilityEvent;
-
-          public class PointerService extends AccessibilityService {
-              static PointerService instance;
-              private WindowManager wm;
-              private View pointer;
-              private WindowManager.LayoutParams lp;
-              private float px, py, anchorX, anchorY, zeroX, zeroY;
-              private int sw, sh;
-              private long calibAt;
-              private boolean calibrated, mouthOpen, swiped, visible;
-
-              @Override
-              protected void onServiceConnected() {
-                  instance = this;
-                  wm = (WindowManager) getSystemService(WINDOW_SERVICE);
-                  pointer = new View(this) {
-                      final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-                      @Override
-                      protected void onDraw(Canvas c) {
-                          Path a = new Path();
-                          a.moveTo(4, 4);
-                          a.lineTo(4, 68);
-                          a.lineTo(20, 52);
-                          a.lineTo(32, 76);
-                          a.lineTo(46, 69);
-                          a.lineTo(34, 47);
-                          a.lineTo(56, 47);
-                          a.close();
-                          paint.setStyle(Paint.Style.FILL);
-                          paint.setColor(0xFF5B3DF5);
-                          c.drawPath(a, paint);
-                          paint.setStyle(Paint.Style.STROKE);
-                          paint.setStrokeWidth(5);
-                          paint.setColor(Color.WHITE);
-                          c.drawPath(a, paint);
-                      }
-                  };
-                  lp = new WindowManager.LayoutParams(64, 84,
-                          WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                                  | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-                                  | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                                  | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                          PixelFormat.TRANSLUCENT);
-                  lp.gravity = Gravity.TOP | Gravity.LEFT;
-                  pointer.setVisibility(View.GONE);
-                  wm.addView(pointer, lp);
-              }
-
-              void recenter() {
-                  calibAt = 0;
-                  calibrated = false;
-                  mouthOpen = false;
-              }
-
-              void onFace(float x, float y, float mouth) {
-                  DisplayMetrics d = new DisplayMetrics();
-                  wm.getDefaultDisplay().getRealMetrics(d);
-                  sw = d.widthPixels;
-                  sh = d.heightPixels;
-                  SharedPreferences cfg = getSharedPreferences("cfg", MODE_PRIVATE);
-                  float sens = 0.4f + cfg.getInt("sens", 29) * 0.021f;
-                  float alpha = 1f - cfg.getInt("smooth", 70) * 0.0085f;
-                  if (!visible) {
-                      visible = true;
-                      pointer.setVisibility(View.VISIBLE);
-                  }
-                  if (!calibrated) {
-                      long now = SystemClock.uptimeMillis();
-                      if (calibAt == 0) calibAt = now + 1500;
-                      px = sw / 2f;
-                      py = sh / 2f;
-                      move();
-                      if (now >= calibAt) {
-                          calibrated = true;
-                          zeroX = x;
-                          zeroY = y;
-                      }
-                      return;
-                  }
-                  if (!mouthOpen && mouth > 0.45f) {
-                      mouthOpen = true;
-                      swiped = false;
-                      anchorX = x;
-                      anchorY = y;
-                  }
-                  if (mouthOpen) {
-                      float dx = x - anchorX, dy = y - anchorY;
-                      if (!swiped && (Math.abs(dx) * sens > 0.07f || Math.abs(dy) * sens > 0.045f)) {
-                          swiped = true;
-                          boolean horizontal = Math.abs(dx) / 0.07f > Math.abs(dy) / 0.045f;
-                          swipe(horizontal ? Math.signum(dx) : 0, horizontal ? 0 : Math.signum(dy));
-                      }
-                      if (mouth < 0.25f) {
-                          mouthOpen = false;
-                          if (!swiped) gesture(px, py, px, py, 60);
-                      }
-                      return;
-                  }
-                  if (mouth > 0.25f) return;
-                  float tx = clamp(sw / 2f + (x - zeroX) * sens * 4f * sw, 0, sw - 1);
-                  float ty = clamp(sh / 2f + (y - zeroY) * sens * 7f * sh, 0, sh - 1);
-                  px += (tx - px) * alpha;
-                  py += (ty - py) * alpha;
-                  move();
-              }
-
-              private void move() {
-                  lp.x = (int) px;
-                  lp.y = (int) py;
-                  wm.updateViewLayout(pointer, lp);
-              }
-
-              private void swipe(float dx, float dy) {
-                  boolean horizontal = Math.abs(dx) > Math.abs(dy);
-                  float size = horizontal ? sw : sh;
-                  float len = size * (horizontal ? 0.6f : 0.4f) * Math.signum(horizontal ? dx : dy);
-                  float margin = size * 0.12f;
-                  float from = clamp(horizontal ? px : py,
-                          margin - Math.min(len, 0), size - margin - Math.max(len, 0));
-                  if (horizontal) {
-                      float y = clamp(py, sh * 0.1f, sh * 0.9f);
-                      gesture(from, y, from + len, y, 250);
-                  } else {
-                      float x = clamp(px, sw * 0.1f, sw * 0.9f);
-                      gesture(x, from, x, from + len, 250);
-                  }
-              }
-
-              private void gesture(float x1, float y1, float x2, float y2, long ms) {
-                  Path path = new Path();
-                  path.moveTo(x1, y1);
-                  if (x1 != x2 || y1 != y2) path.lineTo(x2, y2);
-                  dispatchGesture(new GestureDescription.Builder()
-                          .addStroke(new GestureDescription.StrokeDescription(path, 0, ms))
-                          .build(), null, null);
-              }
-
-              private float clamp(float v, float lo, float hi) {
-                  return Math.max(lo, Math.min(hi, v));
-              }
-
-              void lost() {
-                  visible = false;
-                  mouthOpen = false;
-                  if (pointer != null) pointer.setVisibility(View.GONE);
-              }
-
-              @Override
-              public void onAccessibilityEvent(AccessibilityEvent e) {}
-
-              @Override
-              public void onInterrupt() {}
-
-              @Override
-              public boolean onUnbind(Intent i) {
-                  stopService(new Intent(this, CamService.class));
-                  if (pointer != null) wm.removeView(pointer);
-                  pointer = null;
-                  instance = null;
-                  return super.onUnbind(i);
-              }
-          }
-          EOF
-
-          curl -fsSL -o app/src/main/assets/face_landmarker.task https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
-          curl -fsSL -o gradlew https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradlew
-          curl -fsSL -o gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/gradle/gradle/v8.7.0/gradle/wrapper/gradle-wrapper.jar
+      - name: Gradle wrapper
+        run: |
+          B=https://raw.githubusercontent.com/gradle/gradle/v8.7.0
+          curl -fsSL -o gradlew $B/gradlew
+          curl -fsSL -o gradle/wrapper/gradle-wrapper.jar $B/gradle/wrapper/gradle-wrapper.jar
+          echo "distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip" > gradle/wrapper/gradle-wrapper.properties
           chmod +x gradlew
-      - name: Accept licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Build
         run: ./gradlew assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: HandPilot-apk
+          name: WallFlow-apk
           path: app/build/outputs/apk/debug/app-debug.apk
