@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Awal Keyboard
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -8,448 +8,442 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
-      - name: Accept licenses
+          java-version: 17
+      - name: Licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - name: Create project
         run: |
           P=app/src/main
-          J=$P/java/com/awal/wallflow
-          mkdir -p $J $P/res/drawable $P/res/drawable-anydpi-v26 gradle/wrapper
-
+          J=$P/java/com/awal/keyboard
+          mkdir -p $J $P/res/drawable $P/res/mipmap-anydpi-v26 $P/res/xml gradle/wrapper
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "WallFlow"
           include ':app'
           EOF
-
           cat > build.gradle <<'EOF'
           plugins { id 'com.android.application' version '8.5.2' apply false }
           EOF
-
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
           android {
-              namespace 'com.awal.wallflow'
-              compileSdk 34
-              defaultConfig {
-                  applicationId 'com.awal.wallflow'
-                  minSdk 24
-                  targetSdk 34
-                  versionCode 1
-                  versionName '1.0'
-              }
-              compileOptions {
-                  encoding 'UTF-8'
-                  sourceCompatibility JavaVersion.VERSION_17
-                  targetCompatibility JavaVersion.VERSION_17
-              }
+            namespace 'com.awal.keyboard'
+            compileSdk 34
+            defaultConfig { applicationId 'com.awal.keyboard'; minSdk 26; targetSdk 34; versionCode 2; versionName '2.0' }
+            compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
           }
           EOF
-
+          cat > gradle/wrapper/gradle-wrapper.properties <<'EOF'
+          distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip
+          EOF
           cat > $P/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <uses-permission android:name="android.permission.SET_WALLPAPER"/>
-              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-              <application android:label="WallFlow" android:icon="@drawable/ic_logo" android:theme="@android:style/Theme.Material.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN"/>
-                          <category android:name="android.intent.category.LAUNCHER"/>
-                      </intent-filter>
-                  </activity>
-                  <receiver android:name=".ChangeReceiver" android:exported="false">
-                      <intent-filter>
-                          <action android:name="android.intent.action.BOOT_COMPLETED"/>
-                          <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
-                      </intent-filter>
-                  </receiver>
-              </application>
+            <application android:label="Awal Keyboard" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+              <service android:name=".KeyboardService" android:label="Awal Keyboard" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
+                <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
+                <meta-data android:name="android.view.im" android:resource="@xml/method"/>
+              </service>
+            </application>
           </manifest>
           EOF
-
+          cat > $P/res/xml/method.xml <<'EOF'
+          <input-method xmlns:android="http://schemas.android.com/apk/res/android" android:settingsActivity="com.awal.keyboard.MainActivity"/>
+          EOF
+          cat > $P/res/drawable/ic_bg.xml <<'EOF'
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:startColor="#1e6fd9" android:endColor="#0d47a1" android:angle="270"/></shape>
+          EOF
           cat > $P/res/drawable/ic_fg.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#FFFFFF" android:pathData="M34,30h40v48h-40z"/>
-              <path android:fillColor="#FFC107" android:pathData="M60,38a6,6 0,1 0,0.1 0z"/>
-              <path android:fillColor="#2E7D32" android:pathData="M37,74l13,-20l9,13l5,-6l7,13z"/>
+            <path android:fillColor="#ffffff" android:pathData="M30,40L78,40Q82,40 82,44L82,64Q82,68 78,68L30,68Q26,68 26,64L26,44Q26,40 30,40Z"/>
+            <path android:fillColor="#0d47a1" android:pathData="M32,45h6v5h-6z M41,45h6v5h-6z M50,45h6v5h-6z M59,45h6v5h-6z M68,45h6v5h-6z M36,53h6v5h-6z M45,53h6v5h-6z M54,53h6v5h-6z M63,53h6v5h-6z M40,61h28v4h-28z"/>
           </vector>
           EOF
-
-          cat > $P/res/drawable/ic_logo.xml <<'EOF'
-          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-              <item><shape><solid android:color="#5E35B1"/></shape></item>
-              <item android:drawable="@drawable/ic_fg"/>
-          </layer-list>
+          cat > $P/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/ic_bg"/><foreground android:drawable="@drawable/ic_fg"/></adaptive-icon>
           EOF
-
-          cat > $P/res/drawable-anydpi-v26/ic_logo.xml <<'EOF'
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-              <background android:drawable="@android:color/holo_purple"/>
-              <foreground android:drawable="@drawable/ic_fg"/>
-          </adaptive-icon>
-          EOF
-
-          cat > $J/Wall.java <<'EOF'
-          package com.awal.wallflow;
-
-          import android.app.*;
-          import android.content.*;
-          import android.graphics.*;
-          import java.io.File;
-          import java.util.Arrays;
-
-          final class Wall {
-              static SharedPreferences prefs(Context c) {
-                  return c.getSharedPreferences("w", Context.MODE_PRIVATE);
-              }
-
-              static File dir(Context c) {
-                  File d = new File(c.getFilesDir(), "walls");
-                  d.mkdirs();
-                  return d;
-              }
-
-              static File[] list(Context c) {
-                  File[] f = dir(c).listFiles((d, n) -> n.endsWith(".jpg"));
-                  if (f == null) return new File[0];
-                  Arrays.sort(f);
-                  return f;
-              }
-
-              static synchronized boolean next(Context c) {
-                  File[] f = list(c);
-                  if (f.length == 0) return false;
-                  int i = prefs(c).getInt("i", 0) % f.length;
-                  int t = prefs(c).getInt("t", 0);
-                  int which = t == 1 ? WallpaperManager.FLAG_SYSTEM
-                          : t == 2 ? WallpaperManager.FLAG_LOCK
-                          : WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK;
-                  try {
-                      Bitmap b = BitmapFactory.decodeFile(f[i].getPath());
-                      prefs(c).edit().putInt("i", (i + 1) % f.length).apply();
-                      if (b == null) return false;
-                      WallpaperManager.getInstance(c).setBitmap(b, null, true, which);
-                      b.recycle();
-                      return true;
-                  } catch (Exception | OutOfMemoryError e) {
-                      return false;
+          cat > $J/Avro.java <<'EOF'
+          package com.awal.keyboard;
+          import java.util.*;
+          public class Avro {
+            static final Map<String,String> C=new HashMap<>(), V=new HashMap<>(), S=new HashMap<>();
+            static final Set<String> J=new HashSet<>(Arrays.asList("কক কট কত কম কল কষ কস কষম কষণ গণ গধ গন গম গল ঘন ঙক ঙখ ঙগ ঙঘ ঙম ঙকষ চচ চছ চঞ জজ জঝ জঞ ঞচ ঞছ ঞজ ঞঝ টট টম ডড ণট ণঠ ণড ণঢ ণণ ণম তত তথ তন তম দগ দঘ দদ দধ দভ দম ধন ধম নট নঠ নড নত নথ নদ নধ নন নম নস পট পত পন পপ পল পস ফল বজ বদ বধ বব বল ভল মথ মন মপ মফ মব মভ মম মল লক লগ লট লড লধ লপ লব লভ লম লল শচ শছ শত শন শম শল ষক ষট ষঠ ষণ ষপ ষফ ষম সক সখ সট সত সথ সন সপ সফ সম সল হণ হন হম হল".split(" ")));
+            static void put(Map<String,String> m,String s){for(String p:s.split(" ")){int i=p.indexOf('=');m.put(p.substring(0,i),p.substring(i+1));}}
+            static{
+              put(C,"k=ক kh=খ g=গ gh=ঘ Ng=ঙ c=চ ch=ছ j=জ jh=ঝ NG=ঞ T=ট Th=ঠ D=ড Dh=ঢ N=ণ t=ত th=থ d=দ dh=ধ n=ন p=প ph=ফ f=ফ b=ব bh=ভ v=ভ m=ম z=য r=র l=ল sh=শ S=শ Sh=ষ s=স h=হ R=ড় Rh=ঢ় Y=য় q=ক J=জ\u09bc");
+              put(C,"x=ক+স kx=ক+ষ kkh=ক+ষ ksh=ক+ষ gg=জ+ঞ jNG=জ+ঞ nk=ঙ+ক ngk=ঙ+ক ngg=ঙ+গ nc=ঞ+চ nch=ঞ+ছ nj=ঞ+জ njh=ঞ+ঝ");
+              put(V,"o=অ a=আা i=ইি I=ঈী ee=ঈী u=উু oo=উু U=ঊূ rri=ঋৃ e=এে OI=ঐৈ O=ওো OU=ঔৌ");
+              put(S,"ng=ং :=ঃ ^=ঁ t``=ৎ ,,=্ .=। $=৳ .`=. :`=:");
+            }
+            static boolean consonantAt(String s,int i){return i<s.length()&&(C.containsKey(s.substring(i,i+1))||"wyZ".indexOf(s.charAt(i))>=0);}
+            public static String conv(String s){
+              StringBuilder o=new StringBuilder();
+              String cl="";int last=0,i=0,n=s.length();
+              while(i<n){
+                char ch=s.charAt(i);
+                if(s.startsWith("rr",i)&&!s.startsWith("rri",i)&&consonantAt(s,i+2)){o.append("র্");i+=2;cl="";last=0;continue;}
+                String k=null;Map<String,String> m=null;
+                for(int len=Math.min(3,n-i);len>0&&m==null;len--){
+                  k=s.substring(i,i+len);
+                  m=S.containsKey(k)?S:V.containsKey(k)?V:C.containsKey(k)?C:null;
+                }
+                if(m==null&&Character.isUpperCase(ch)&&"YZ".indexOf(ch)<0){
+                  k=String.valueOf(Character.toLowerCase(ch));
+                  m=V.containsKey(k)?V:C.containsKey(k)?C:null;
+                }
+                if(m==C){
+                  String v=C.get(k),key=v.replace("+",""),out=v.replace("+","্");
+                  if(last==1&&!cl.isEmpty()&&(J.contains(cl+key)||(k.equals("r")&&!cl.endsWith("র")))){o.append('্');cl+=key;}
+                  else cl=key;
+                  o.append(out);last=1;
+                }else if(m==V){
+                  String v=V.get(k);
+                  if(last==1)o.append(v.substring(1));
+                  else if(last==2&&k.equals("a"))o.append("য়া");
+                  else o.append(v.charAt(0));
+                  last=2;cl="";
+                }else if(m==S){
+                  String v=S.get(k);
+                  if(k.equals(".")&&i>0&&i+1<n&&Character.isDigit(s.charAt(i-1))&&Character.isDigit(s.charAt(i+1)))v=".";
+                  o.append(v);last=0;cl="";
+                }else{
+                  k=s.substring(i,i+1);
+                  if(ch=='y'||ch=='Z'){
+                    if(last==1){o.append("্য");cl="";}
+                    else if(ch=='Z'){o.append("য");last=1;cl="য";}
+                    else{o.append(last==2?"য়":"ইয়");last=1;cl="";}
+                  }else if(ch=='w'){
+                    if(last==1){o.append("্ব");cl="";}else{o.append("ওয়");last=1;cl="";}
+                  }else{
+                    if(ch>='0'&&ch<='9')o.append((char)('০'+ch-'0'));else if(ch!='`')o.append(ch);
+                    last=0;cl="";
                   }
+                }
+                i+=k.length();
               }
-
-              static PendingIntent alarm(Context c, int flag) {
-                  return PendingIntent.getBroadcast(c, 1, new Intent(c, ChangeReceiver.class),
-                          flag | PendingIntent.FLAG_IMMUTABLE);
-              }
-
-              static void schedule(Context c) {
-                  long at = System.currentTimeMillis() + prefs(c).getInt("min", 60) * 60000L;
-                  c.getSystemService(AlarmManager.class).setAndAllowWhileIdle(
-                          AlarmManager.RTC_WAKEUP, at, alarm(c, PendingIntent.FLAG_UPDATE_CURRENT));
-              }
-
-              static void cancel(Context c) {
-                  PendingIntent p = alarm(c, PendingIntent.FLAG_NO_CREATE);
-                  if (p == null) return;
-                  c.getSystemService(AlarmManager.class).cancel(p);
-                  p.cancel();
-              }
+              return o.toString();
+            }
           }
           EOF
-
-          cat > $J/ChangeReceiver.java <<'EOF'
-          package com.awal.wallflow;
-
+          cat > $J/KeyboardService.java <<'EOF'
+          package com.awal.keyboard;
           import android.content.*;
-
-          public class ChangeReceiver extends BroadcastReceiver {
-              @Override
-              public void onReceive(Context c, Intent in) {
-                  if (!Wall.prefs(c).getBoolean("on", false)) return;
-                  if (in.getAction() != null) {
-                      Wall.schedule(c);
-                      return;
-                  }
-                  Wall.schedule(c);
-                  PendingResult r = goAsync();
-                  new Thread(() -> {
-                      Wall.next(c.getApplicationContext());
-                      r.finish();
-                  }).start();
-              }
-          }
-          EOF
-
-          cat > $J/MainActivity.java <<'EOF'
-          package com.awal.wallflow;
-
-          import android.app.*;
-          import android.content.*;
-          import android.graphics.*;
-          import android.media.ExifInterface;
-          import android.net.Uri;
+          import android.graphics.Color;
+          import android.graphics.drawable.GradientDrawable;
+          import android.inputmethodservice.InputMethodService;
           import android.os.*;
           import android.text.InputType;
-          import android.util.DisplayMetrics;
           import android.view.*;
+          import android.view.inputmethod.*;
           import android.widget.*;
-          import java.io.*;
+          import org.json.JSONArray;
           import java.util.*;
-
-          public class MainActivity extends Activity {
-              private final int[] minutes = {60, 120, 360, 720, 1440, 0};
-              private Spinner interval, target;
-              private EditText custom;
-              private TextView status;
-              private File[] files = new File[0];
-              private BaseAdapter adapter;
-              private boolean busy;
-
-              @Override
-              protected void onCreate(Bundle b) {
-                  super.onCreate(b);
-                  LinearLayout root = new LinearLayout(this);
-                  root.setOrientation(LinearLayout.VERTICAL);
-                  root.setPadding(32, 32, 32, 16);
-
-                  text(root, "WallFlow", 26);
-                  text(root, "Creator: Mohammod Abdul Awal\nDept. of English, National University\nawal.sorkar.144@gmail.com", 12);
-                  button(root, "ছবি ইম্পোর্ট করুন", v -> pick());
-                  interval = spinner(root, "১ ঘণ্টা পর পর", "২ ঘণ্টা পর পর", "৬ ঘণ্টা পর পর", "১২ ঘণ্টা পর পর", "১ দিন পর পর", "নিজের ইচ্ছামতো (মিনিট)");
-                  custom = new EditText(this);
-                  custom.setInputType(InputType.TYPE_CLASS_NUMBER);
-                  custom.setHint("মিনিট লিখুন (কমপক্ষে ১৫)");
-                  root.addView(custom);
-                  target = spinner(root, "হোম ও লক স্ক্রিন", "শুধু হোম স্ক্রিন", "শুধু লক স্ক্রিন");
-
-                  LinearLayout row = new LinearLayout(this);
-                  root.addView(row);
-                  weighted(row, "চালু", v -> start());
-                  weighted(row, "বন্ধ", v -> stop());
-                  weighted(row, "পরেরটা", v -> change());
-                  status = text(root, "", 14);
-
-                  GridView grid = new GridView(this);
-                  grid.setNumColumns(3);
-                  grid.setHorizontalSpacing(8);
-                  grid.setVerticalSpacing(8);
-                  adapter = new BaseAdapter() {
-                      public int getCount() { return files.length; }
-                      public Object getItem(int i) { return files[i]; }
-                      public long getItemId(int i) { return i; }
-                      public View getView(int i, View old, ViewGroup parent) {
-                          ImageView v = old != null ? (ImageView) old : new ImageView(MainActivity.this);
-                          v.setLayoutParams(new AbsListView.LayoutParams(-1, 420));
-                          v.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                          BitmapFactory.Options o = new BitmapFactory.Options();
-                          o.inSampleSize = 6;
-                          v.setImageBitmap(BitmapFactory.decodeFile(files[i].getPath(), o));
-                          return v;
-                      }
-                  };
-                  grid.setAdapter(adapter);
-                  grid.setOnItemClickListener((p, v, i, id) -> {
-                      Wall.prefs(this).edit().putInt("i", i).apply();
-                      change();
-                  });
-                  grid.setOnItemLongClickListener((p, v, i, id) -> {
-                      new AlertDialog.Builder(this).setMessage("ছবিটি মুছবেন?")
-                              .setPositiveButton("হ্যাঁ", (d, w) -> remove(i))
-                              .setNegativeButton("না", null).show();
-                      return true;
-                  });
-                  root.addView(grid, new LinearLayout.LayoutParams(-1, 0, 1));
-                  setContentView(root);
-
-                  int saved = Wall.prefs(this).getInt("min", 60);
-                  int pos = minutes.length - 1;
-                  for (int i = 0; i < minutes.length - 1; i++) if (minutes[i] == saved) pos = i;
-                  interval.setSelection(pos);
-                  if (pos == minutes.length - 1) custom.setText(String.valueOf(saved));
-                  target.setSelection(Wall.prefs(this).getInt("t", 0));
-                  interval.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-                      public void onItemSelected(AdapterView<?> p, View v, int i, long id) {
-                          custom.setVisibility(minutes[i] == 0 ? View.VISIBLE : View.GONE);
-                      }
-                      public void onNothingSelected(AdapterView<?> p) {}
-                  });
+          public class KeyboardService extends InputMethodService {
+            static final String[] NAMES={"Light","Midnight","AMOLED","Blue","Forest","Rose","Purple","Coffee"};
+            static final int[][] T={{0xffe8eaed,0xffffffff,0xff202124},{0xff1b1f2a,0xff2d3344,0xffffffff},{0xff000000,0xff1c1c1c,0xffffffff},{0xff0d47a1,0xff1e6fd9,0xffffffff},{0xff1b3a2b,0xff2e5d45,0xffffffff},{0xfffce4ec,0xffffffff,0xff880e4f},{0xff311b92,0xff5e35b1,0xffffffff},{0xff3e2723,0xff6d4c41,0xffffffff}};
+            final StringBuilder buf=new StringBuilder();
+            final Handler h=new Handler(Looper.getMainLooper());
+            final List<String> clips=new ArrayList<>();
+            SharedPreferences sp;ClipboardManager cm;
+            LinearLayout root,sug,body;
+            boolean bn,latin,secret,shift,ctrl,alt;
+            String panel="abc";
+            int[] c=T[0];
+            @Override public void onCreate(){
+              super.onCreate();
+              sp=getSharedPreferences("kb",0);bn=sp.getBoolean("bn",true);
+              try{JSONArray a=new JSONArray(sp.getString("clips","[]"));for(int i=0;i<a.length();i++)clips.add(a.getString(i));}catch(Exception e){}
+              cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+              cm.addPrimaryClipChangedListener(this::grab);
+            }
+            void grab(){
+              ClipData d=cm.getPrimaryClip();
+              if(d==null||d.getItemCount()==0)return;
+              PersistableBundle x=d.getDescription().getExtras();
+              if(x!=null&&x.getBoolean("android.content.extra.IS_SENSITIVE"))return;
+              CharSequence t=d.getItemAt(0).coerceToText(this);
+              if(t==null||t.toString().trim().isEmpty())return;
+              clips.remove(t.toString());clips.add(0,t.toString());
+              while(clips.size()>30)clips.remove(30);
+              saveClips();
+            }
+            void saveClips(){sp.edit().putString("clips",new JSONArray(clips).toString()).apply();}
+            @Override public View onCreateInputView(){root=col();build();return root;}
+            @Override public boolean onEvaluateFullscreenMode(){return false;}
+            @Override public void onStartInputView(EditorInfo e,boolean r){
+              super.onStartInputView(e,r);
+              buf.setLength(0);shift=ctrl=alt=false;
+              int cls=e.inputType&InputType.TYPE_MASK_CLASS,v=e.inputType&InputType.TYPE_MASK_VARIATION;
+              secret=cls==1&&(v==128||v==144||v==224)||cls==2&&v==16;
+              latin=cls!=1||secret||v==32||v==208||v==16;
+              panel=cls==2||cls==3||cls==4?"num":"abc";
+              build();
+            }
+            @Override public void onUpdateSelection(int a,int b,int s,int e,int cs,int ce){
+              super.onUpdateSelection(a,b,s,e,cs,ce);
+              if(buf.length()>0&&ce!=-1&&(s!=ce||e!=ce)){flush();suggest();}
+            }
+            boolean bangla(){return bn&&!latin;}
+            int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+            LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
+            LinearLayout row(LinearLayout parent,int height){LinearLayout l=new LinearLayout(this);parent.addView(l,-1,dp(height));return l;}
+            GradientDrawable box(int color){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(6));return g;}
+            TextView key(LinearLayout r,String label,float weight,Runnable tap){
+              TextView t=new TextView(this);
+              t.setText(label);t.setTextColor(c[2]);t.setTextSize(label.length()>2?14:20);t.setGravity(Gravity.CENTER);t.setBackground(box(c[1]));
+              LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-1,weight);p.setMargins(dp(2),dp(3),dp(2),dp(3));
+              r.addView(t,p);
+              t.setOnClickListener(x->{x.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);tap.run();});
+              return t;
+            }
+            void repeat(TextView t,Runnable a){
+              Runnable loop=new Runnable(){public void run(){a.run();h.postDelayed(this,60);}};
+              t.setOnTouchListener((x,e)->{
+                int m=e.getActionMasked();
+                if(m==MotionEvent.ACTION_DOWN){x.setPressed(true);a.run();h.postDelayed(loop,350);}
+                if(m==MotionEvent.ACTION_UP||m==MotionEvent.ACTION_CANCEL){x.setPressed(false);h.removeCallbacks(loop);}
+                return true;
+              });
+            }
+            void show(String p){panel=p;build();}
+            void build(){
+              if(root==null)return;
+              h.removeCallbacksAndMessages(null);
+              c=T[sp.getInt("theme",0)];
+              root.removeAllViews();root.setBackgroundColor(c[0]);
+              sug=row(root,36);
+              LinearLayout bar=row(root,42);
+              key(bar,"↶",1,()->undo(android.R.id.undo));
+              key(bar,"📋",1,()->show("clip"));
+              key(bar,"↔",1,()->show("edit"));
+              key(bar,"123",1,()->show("num"));
+              key(bar,"😊",1,()->show("emo"));
+              key(bar,"🎨",1,()->show("set"));
+              body=col();root.addView(body,-1,-2);
+              switch(panel){
+                case "edit":edit();break;
+                case "num":grid("1 2 3 +,4 5 6 -,7 8 9 *,( 0 ) /");bottom("ABC","abc");break;
+                case "sym":grid("1 2 3 4 5 6 7 8 9 0,@ # $ % & _ - + ( ),* \" ' : ; ! ? / = `,^ ঁ ং ঃ ৎ ্ ৳ । ~ |,< > { } [ ] \\ . , ×");bottom("ABC","abc");break;
+                case "emo":grid("😀 😂 🤣 😊 😍 😘 😎 🤔,😢 😭 😡 😴 🙄 😅 🥰 🤗,👍 👎 👏 🙏 💪 ✌ 👌 🤝,❤ 💔 🔥 🎉 🌹 🌙 ☕ 📚");bottom("ABC","abc");break;
+                case "clip":clipboard();break;
+                case "set":settings();break;
+                default:letters();
               }
-
-              @Override
-              protected void onResume() {
-                  super.onResume();
-                  if (Wall.prefs(this).getBoolean("on", false) && Wall.alarm(this, PendingIntent.FLAG_NO_CREATE) == null)
-                      Wall.schedule(this);
-                  refresh();
+              suggest();
+            }
+            void letters(){
+              String[] rows={"1234567890","qwertyuiop","asdfghjkl","zxcvbnm"};
+              for(int i=0;i<4;i++){
+                LinearLayout r=row(body,i==0?40:50);
+                if(i==3)key(r,shift?"⬆":"⇧",1.5f,()->{shift=!shift;build();});
+                for(char ch:rows[i].toCharArray()){
+                  String s=String.valueOf(shift?Character.toUpperCase(ch):ch);
+                  key(r,s,1,()->type(s));
+                }
+                if(i==3)repeat(key(r,"⌫",1.5f,()->{}),this::del);
               }
-
-              private TextView text(LinearLayout p, String s, int size) {
-                  TextView t = new TextView(this);
-                  t.setText(s);
-                  t.setTextSize(size);
-                  t.setGravity(Gravity.CENTER);
-                  p.addView(t);
-                  return t;
+              bottom("?123","sym");
+            }
+            void bottom(String label,String target){
+              LinearLayout r=row(body,50);
+              key(r,label,1.5f,()->show(target));
+              key(r,",",1,()->type(","));
+              key(r,bangla()?"বাংলা (Avro)":"English",4,()->type(" ")).setOnLongClickListener(x->{language();return true;});
+              key(r,".",1,()->type("."));
+              if(!panel.equals("abc"))repeat(key(r,"⌫",1.2f,()->{}),this::del);
+              key(r,"⏎",1.5f,this::enter);
+            }
+            void grid(String spec){
+              for(String line:spec.split(",(?=[^ ])")){
+                LinearLayout r=row(body,48);
+                for(String s:line.split(" "))if(!s.isEmpty())key(r,s,1,()->type(s));
               }
-
-              private void button(LinearLayout p, String s, View.OnClickListener l) {
-                  Button x = new Button(this);
-                  x.setText(s);
-                  x.setOnClickListener(l);
-                  p.addView(x);
+            }
+            void edit(){
+              LinearLayout r=row(body,48);
+              key(r,"Esc",1,()->send(KeyEvent.KEYCODE_ESCAPE));
+              key(r,"Tab",1,()->send(KeyEvent.KEYCODE_TAB));
+              mod(r,"Ctrl",ctrl,()->ctrl=!ctrl);
+              mod(r,"Alt",alt,()->alt=!alt);
+              mod(r,"Shift",shift,()->shift=!shift);
+              r=row(body,48);
+              nav(r,"Home",KeyEvent.KEYCODE_MOVE_HOME);nav(r,"↑",KeyEvent.KEYCODE_DPAD_UP);nav(r,"End",KeyEvent.KEYCODE_MOVE_END);nav(r,"PgUp",KeyEvent.KEYCODE_PAGE_UP);
+              r=row(body,48);
+              nav(r,"←",KeyEvent.KEYCODE_DPAD_LEFT);nav(r,"↓",KeyEvent.KEYCODE_DPAD_DOWN);nav(r,"→",KeyEvent.KEYCODE_DPAD_RIGHT);nav(r,"PgDn",KeyEvent.KEYCODE_PAGE_DOWN);
+              r=row(body,48);
+              key(r,"All",1,()->undo(android.R.id.selectAll));
+              key(r,"Copy",1,()->undo(android.R.id.copy));
+              key(r,"Cut",1,()->undo(android.R.id.cut));
+              key(r,"Paste",1,()->undo(android.R.id.paste));
+              r=row(body,48);
+              key(r,"Undo",1,()->undo(android.R.id.undo));
+              key(r,"Redo",1,()->undo(android.R.id.redo));
+              nav(r,"Del",KeyEvent.KEYCODE_FORWARD_DEL);
+              repeat(key(r,"⌫",1,()->{}),this::del);
+              bottom("ABC","abc");
+            }
+            void mod(LinearLayout r,String label,boolean on,Runnable flip){
+              TextView t=key(r,label,1,()->{flip.run();build();});
+              if(on)t.setBackground(box(0xffff9800));
+            }
+            void nav(LinearLayout r,String label,int code){repeat(key(r,label,1,()->{}),()->send(code));}
+            void send(int code){
+              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+              flush();
+              int meta=(ctrl?KeyEvent.META_CTRL_ON|KeyEvent.META_CTRL_LEFT_ON:0)|(alt?KeyEvent.META_ALT_ON|KeyEvent.META_ALT_LEFT_ON:0)|(shift?KeyEvent.META_SHIFT_ON|KeyEvent.META_SHIFT_LEFT_ON:0);
+              long now=SystemClock.uptimeMillis();
+              ic.sendKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_DOWN,code,0,meta));
+              ic.sendKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_UP,code,0,meta));
+            }
+            void undo(int id){InputConnection ic=getCurrentInputConnection();if(ic==null)return;flush();ic.performContextMenuAction(id);suggest();}
+            void flush(){
+              InputConnection ic=getCurrentInputConnection();
+              if(buf.length()>0&&ic!=null)ic.finishComposingText();
+              buf.setLength(0);
+            }
+            void type(String s){
+              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+              char ch=s.charAt(0);
+              if((ctrl||alt)&&s.length()==1){
+                int code=KeyEvent.keyCodeFromString("KEYCODE_"+Character.toUpperCase(ch));
+                if(code!=0){send(code);ctrl=alt=shift=false;build();return;}
               }
-
-              private void weighted(LinearLayout p, String s, View.OnClickListener l) {
-                  Button x = new Button(this);
-                  x.setText(s);
-                  x.setOnClickListener(l);
-                  p.addView(x, new LinearLayout.LayoutParams(0, -2, 1));
+              boolean part=s.length()==1&&(ch<128&&Character.isLetterOrDigit(ch)||"`^:,.$".indexOf(ch)>=0);
+              if(bangla()&&part){
+                buf.append(s);ic.setComposingText(Avro.conv(buf.toString()),1);
+              }else{
+                if(s.equals(" "))learn();
+                flush();ic.commitText(s,1);
               }
-
-              private Spinner spinner(LinearLayout p, String... items) {
-                  Spinner s = new Spinner(this);
-                  s.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, items));
-                  p.addView(s);
-                  return s;
+              if(shift&&panel.equals("abc")){shift=false;build();}else suggest();
+            }
+            void del(){
+              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+              if(buf.length()>0){
+                buf.setLength(buf.length()-1);
+                ic.setComposingText(Avro.conv(buf.toString()),1);
+                if(buf.length()==0)ic.finishComposingText();
+              }else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+              suggest();
+            }
+            void enter(){
+              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+              learn();flush();
+              EditorInfo e=getCurrentInputEditorInfo();
+              int a=e.imeOptions&EditorInfo.IME_MASK_ACTION;
+              if((e.imeOptions&EditorInfo.IME_FLAG_NO_ENTER_ACTION)==0&&a!=EditorInfo.IME_ACTION_NONE&&a!=EditorInfo.IME_ACTION_UNSPECIFIED)ic.performEditorAction(a);
+              else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
+            }
+            String word(){
+              if(buf.length()>0)return Avro.conv(buf.toString());
+              InputConnection ic=getCurrentInputConnection();if(ic==null)return "";
+              CharSequence t=ic.getTextBeforeCursor(40,0);if(t==null)return "";
+              int i=t.length();
+              while(i>0&&" \n.,!?;:।".indexOf(t.charAt(i-1))<0)i--;
+              return t.subSequence(i,t.length()).toString();
+            }
+            void learn(){
+              if(secret)return;
+              String w=word();
+              if(w.length()>1&&w.length()<25&&w.codePoints().allMatch(x->Character.isLetter(x)||Character.getType(x)==Character.NON_SPACING_MARK||Character.getType(x)==Character.COMBINING_SPACING_MARK))
+                sp.edit().putInt("w_"+w,sp.getInt("w_"+w,0)+1).apply();
+            }
+            void suggest(){
+              if(sug==null)return;
+              sug.removeAllViews();
+              if(secret)return;
+              String w=word();if(w.isEmpty())return;
+              Map<String,Integer> all=new HashMap<>();
+              for(String s:"আমি তুমি আপনি কেমন আছো ভালো আছি এখন কোথায় ধন্যবাদ আমার তোমার অনেক সুন্দর ভালোবাসি হবে করছি the and you that have what how hello thanks please good morning tomorrow".split(" "))all.put(s,0);
+              for(Map.Entry<String,?> e:sp.getAll().entrySet())if(e.getKey().startsWith("w_"))all.put(e.getKey().substring(2),(Integer)e.getValue());
+              List<String> m=new ArrayList<>();
+              for(String s:all.keySet())if(s.startsWith(w)&&!s.equals(w))m.add(s);
+              m.sort((a,b)->all.get(b)-all.get(a));
+              m.add(0,w);
+              for(int i=0;i<Math.min(3,m.size());i++){
+                String s=m.get(i);
+                key(sug,s,1,()->pick(s));
               }
-
-              private void refresh() {
-                  files = Wall.list(this);
-                  adapter.notifyDataSetChanged();
-                  boolean on = Wall.prefs(this).getBoolean("on", false);
-                  status.setText("মোট ছবি: " + files.length + (on ? "  •  চালু আছে" : "  •  বন্ধ"));
+            }
+            void pick(String s){
+              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
+              if(buf.length()==0)ic.deleteSurroundingText(word().length(),0);
+              buf.setLength(0);
+              ic.commitText(s+" ",1);
+              if(!secret)sp.edit().putInt("w_"+s,sp.getInt("w_"+s,0)+1).apply();
+              suggest();
+            }
+            LinearLayout scroller(){
+              ScrollView s=new ScrollView(this);LinearLayout l=col();s.addView(l);
+              body.addView(s,-1,dp(190));return l;
+            }
+            void clipboard(){
+              grab();
+              LinearLayout l=scroller();
+              if(clips.isEmpty())key(row(l,48),"Copied text will appear here",1,()->{});
+              for(String s:clips){
+                TextView t=key(row(l,48),s.trim(),1,()->{flush();InputConnection ic=getCurrentInputConnection();if(ic!=null)ic.commitText(s,1);});
+                t.setTextSize(14);t.setMaxLines(2);
               }
-
-              private void start() {
-                  if (files.length == 0) { toast("আগে ছবি দিন"); return; }
-                  int m = minutes[interval.getSelectedItemPosition()];
-                  if (m == 0) {
-                      try { m = Integer.parseInt(custom.getText().toString()); }
-                      catch (NumberFormatException e) { m = 0; }
-                      if (m < 15) { toast("কমপক্ষে ১৫ মিনিট দিন"); return; }
-                  }
-                  Wall.prefs(this).edit().putInt("min", m).putBoolean("on", true).apply();
-                  Wall.schedule(this);
-                  change();
+              LinearLayout r=row(body,48);
+              key(r,"ABC",1,()->show("abc"));
+              key(r,"Clear",1,()->{clips.clear();saveClips();build();});
+            }
+            void language(){
+              flush();bn=!bn;sp.edit().putBoolean("bn",bn).apply();build();
+            }
+            void settings(){
+              LinearLayout l=scroller();
+              key(row(l,48),bn?"ভাষা: বাংলা (বদলাতে চাপুন)":"Language: English (tap to change)",1,this::language);
+              LinearLayout r=null;
+              for(int i=0;i<T.length;i++){
+                if(i%4==0)r=row(l,48);
+                int n=i;
+                TextView t=key(r,NAMES[i],1,()->{sp.edit().putInt("theme",n).apply();build();});
+                t.setBackground(box(T[i][1]));t.setTextColor(T[i][2]);
               }
-
-              private void stop() {
-                  Wall.prefs(this).edit().putBoolean("on", false).apply();
-                  Wall.cancel(this);
-                  refresh();
-              }
-
-              private void change() {
-                  Wall.prefs(this).edit().putInt("t", target.getSelectedItemPosition()).apply();
-                  new Thread(() -> {
-                      boolean ok = Wall.next(getApplicationContext());
-                      runOnUiThread(() -> {
-                          toast(ok ? "ওয়ালপেপার বদলেছে" : "বদলানো যায়নি");
-                          refresh();
-                      });
-                  }).start();
-              }
-
-              private void remove(int i) {
-                  if (i >= files.length) return;
-                  int next = Wall.prefs(this).getInt("i", 0);
-                  if (i < next) Wall.prefs(this).edit().putInt("i", next - 1).apply();
-                  files[i].delete();
-                  refresh();
-              }
-
-              private void pick() {
-                  if (busy) return;
-                  Intent in = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*")
-                          .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-                  startActivityForResult(Intent.createChooser(in, "ছবি বাছুন"), 1);
-              }
-
-              @Override
-              protected void onActivityResult(int req, int res, Intent data) {
-                  if (req != 1 || res != RESULT_OK || data == null) return;
-                  List<Uri> uris = new ArrayList<>();
-                  ClipData clip = data.getClipData();
-                  if (clip != null) for (int i = 0; i < clip.getItemCount(); i++) uris.add(clip.getItemAt(i).getUri());
-                  else if (data.getData() != null) uris.add(data.getData());
-                  DisplayMetrics dm = new DisplayMetrics();
-                  getWindowManager().getDefaultDisplay().getRealMetrics(dm);
-                  int w = Math.min(dm.widthPixels, dm.heightPixels);
-                  int h = Math.max(dm.widthPixels, dm.heightPixels);
-                  long stamp = System.currentTimeMillis();
-                  busy = true;
-                  status.setText("ক্রপ হচ্ছে...");
-                  new Thread(() -> {
-                      int failed = 0;
-                      for (int i = 0; i < uris.size(); i++) {
-                          try { save(uris.get(i), w, h, String.format(Locale.US, "%d_%04d.jpg", stamp, i)); }
-                          catch (Exception | OutOfMemoryError e) { failed++; }
-                      }
-                      int f = failed;
-                      runOnUiThread(() -> {
-                          busy = false;
-                          refresh();
-                          if (f > 0) toast(f + "টি ছবি নেওয়া যায়নি");
-                      });
-                  }).start();
-              }
-
-              private void save(Uri u, int w, int h, String name) throws IOException {
-                  int turn = 0;
-                  try (InputStream in = getContentResolver().openInputStream(u)) {
-                      int o = new ExifInterface(in).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1);
-                      turn = o == 6 ? 90 : o == 3 ? 180 : o == 8 ? 270 : 0;
-                  } catch (IOException ignored) {}
-                  BitmapFactory.Options o = new BitmapFactory.Options();
-                  o.inJustDecodeBounds = true;
-                  try (InputStream in = getContentResolver().openInputStream(u)) {
-                      BitmapFactory.decodeStream(in, null, o);
-                  }
-                  int bw = turn % 180 == 0 ? o.outWidth : o.outHeight;
-                  int bh = turn % 180 == 0 ? o.outHeight : o.outWidth;
-                  o.inSampleSize = 1;
-                  while (bw / (o.inSampleSize * 2) >= w && bh / (o.inSampleSize * 2) >= h) o.inSampleSize *= 2;
-                  o.inJustDecodeBounds = false;
-                  Bitmap src;
-                  try (InputStream in = getContentResolver().openInputStream(u)) {
-                      src = BitmapFactory.decodeStream(in, null, o);
-                  }
-                  if (src == null) throw new IOException("decode");
-                  if (turn != 0) {
-                      Matrix m = new Matrix();
-                      m.postRotate(turn);
-                      src = Bitmap.createBitmap(src, 0, 0, src.getWidth(), src.getHeight(), m, true);
-                  }
-                  float scale = Math.max((float) w / src.getWidth(), (float) h / src.getHeight());
-                  int cw = Math.min(src.getWidth(), Math.round(w / scale));
-                  int ch = Math.min(src.getHeight(), Math.round(h / scale));
-                  int x = (src.getWidth() - cw) / 2, y = (src.getHeight() - ch) / 2;
-                  Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-                  new Canvas(out).drawBitmap(src, new Rect(x, y, x + cw, y + ch), new Rect(0, 0, w, h),
-                          new Paint(Paint.FILTER_BITMAP_FLAG));
-                  try (FileOutputStream os = new FileOutputStream(new File(Wall.dir(this), name))) {
-                      out.compress(Bitmap.CompressFormat.JPEG, 92, os);
-                  }
-                  src.recycle();
-                  out.recycle();
-              }
-
-              private void toast(String s) {
-                  Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
-              }
+              TextView t=new TextView(this);
+              t.setText(MainActivity.HELP);t.setTextColor(c[2]);t.setTextSize(15);t.setPadding(dp(12),dp(8),dp(12),dp(8));
+              l.addView(t);
+              key(row(body,48),"ABC",1,()->show("abc"));
+            }
           }
           EOF
-      - name: Gradle wrapper
-        run: |
-          B=https://raw.githubusercontent.com/gradle/gradle/v8.7.0
-          curl -fsSL -o gradlew $B/gradlew
-          curl -fsSL -o gradle/wrapper/gradle-wrapper.jar $B/gradle/wrapper/gradle-wrapper.jar
-          echo "distributionUrl=https\://services.gradle.org/distributions/gradle-8.7-bin.zip" > gradle/wrapper/gradle-wrapper.properties
+          cat > $J/MainActivity.java <<'EOF'
+          package com.awal.keyboard;
+          import android.app.Activity;
+          import android.content.Intent;
+          import android.os.Bundle;
+          import android.provider.Settings;
+          import android.view.inputmethod.InputMethodManager;
+          import android.widget.*;
+          public class MainActivity extends Activity {
+            static final String HELP="অভ্র ফনেটিক চার্ট\nঅ o | আ a | ই i | ঈ I, ee | উ u, oo | ঊ U | ঋ rri | এ e | ঐ OI | ও O | ঔ OU\nক k | খ kh | গ g | ঘ gh | ঙ Ng | চ c | ছ ch | জ j | ঝ jh | ঞ NG\nট T | ঠ Th | ড D | ঢ Dh | ণ N | ত t | থ th | দ d | ধ dh | ন n\nপ p | ফ ph, f | ব b | ভ bh, v | ম m | য z | র r | ল l\nশ sh, S | ষ Sh | স s | হ h | ড় R | ঢ় Rh | য় y, Y | ৎ t`` | ং ng | ঃ : | ঁ ^\nরেফ rr | র-ফলা r | য-ফলা y, Z | ব-ফলা w | হসন্ত ,, | দাড়ি . | টাকা $\nযুক্তাক্ষর ঠেকাতে ` (যেমন ek`Ta = একটা)\n` ও ^ আছে ?123 পাতায়\nস্পেস চেপে ধরলে ভাষা বদলাবে";
+            @Override protected void onCreate(Bundle b){
+              super.onCreate(b);
+              LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(40,80,40,40);
+              ImageView i=new ImageView(this);i.setImageResource(R.mipmap.ic_launcher);l.addView(i,-1,220);
+              text(l,"Awal Keyboard",26);
+              button(l,"1. Enable keyboard",()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
+              button(l,"2. Select keyboard",()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
+              EditText e=new EditText(this);e.setHint("Tap here to test the keyboard");l.addView(e);
+              text(l,HELP,15);
+              text(l,"Creator: Mohammod Abdul Awal\nStudent: Department of English, National University\nMail: awal.sorkar.144@gmail.com",14);
+              ScrollView s=new ScrollView(this);s.addView(l);setContentView(s);
+            }
+            void text(LinearLayout l,String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setPadding(0,20,0,20);l.addView(t);}
+            void button(LinearLayout l,String s,Runnable r){Button b=new Button(this);b.setText(s);b.setOnClickListener(v->r.run());l.addView(b);}
+          }
+          EOF
+          U=https://raw.githubusercontent.com/gradle/gradle/v8.7.0
+          curl -fsSL $U/gradlew -o gradlew
+          curl -fsSL $U/gradle/wrapper/gradle-wrapper.jar -o gradle/wrapper/gradle-wrapper.jar
           chmod +x gradlew
       - name: Build
         run: ./gradlew assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: WallFlow-apk
+          name: Awal-Keyboard
           path: app/build/outputs/apk/debug/app-debug.apk
