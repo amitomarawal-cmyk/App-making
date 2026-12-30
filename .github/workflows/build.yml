@@ -1,4 +1,4 @@
-name: Build Awal Keyboard
+name: Build FusionCam
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -9,13 +9,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Licenses
-        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+      - run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
       - name: Create project
         run: |
           P=app/src/main
-          J=$P/java/com/awal/keyboard
-          mkdir -p $J $P/res/drawable $P/res/mipmap-anydpi-v26 $P/res/xml gradle/wrapper
+          J=$P/java/com/awal/fusioncam
+          mkdir -p $J $P/res/drawable gradle/wrapper
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
@@ -27,9 +26,9 @@ jobs:
           cat > app/build.gradle <<'EOF'
           plugins { id 'com.android.application' }
           android {
-            namespace 'com.awal.keyboard'
+            namespace 'com.awal.fusioncam'
             compileSdk 34
-            defaultConfig { applicationId 'com.awal.keyboard'; minSdk 26; targetSdk 34; versionCode 6; versionName '6.0' }
+            defaultConfig { applicationId 'com.awal.fusioncam'; minSdk 26; targetSdk 34; versionCode 4; versionName '4.0' }
             compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
           }
           EOF
@@ -38,569 +37,770 @@ jobs:
           EOF
           cat > $P/AndroidManifest.xml <<'EOF'
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-            <application android:label="Awal Keyboard" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-              <activity android:name=".MainActivity" android:exported="true">
+            <uses-permission android:name="android.permission.CAMERA"/>
+            <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+            <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+            <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
+            <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+            <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+            <application android:label="FusionCam" android:icon="@drawable/ic_logo" android:largeHeap="true" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+              <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
                 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
               </activity>
-              <service android:name=".KeyboardService" android:label="Awal Keyboard" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true">
-                <intent-filter><action android:name="android.view.InputMethod"/></intent-filter>
-                <meta-data android:name="android.view.im" android:resource="@xml/method"/>
-              </service>
+              <activity android:name=".Gallery" android:screenOrientation="portrait"/>
             </application>
           </manifest>
           EOF
-          cat > $P/res/xml/method.xml <<'EOF'
-          <input-method xmlns:android="http://schemas.android.com/apk/res/android" android:settingsActivity="com.awal.keyboard.MainActivity"/>
-          EOF
-          cat > $P/res/drawable/ic_bg.xml <<'EOF'
-          <shape xmlns:android="http://schemas.android.com/apk/res/android"><gradient android:startColor="#1e6fd9" android:endColor="#0d47a1" android:angle="270"/></shape>
-          EOF
-          cat > $P/res/drawable/ic_fg.xml <<'EOF'
+          cat > $P/res/drawable/ic_logo.xml <<'EOF'
           <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-            <path android:fillColor="#ffffff" android:pathData="M30,40L78,40Q82,40 82,44L82,64Q82,68 78,68L30,68Q26,68 26,64L26,44Q26,40 30,40Z"/>
-            <path android:fillColor="#0d47a1" android:pathData="M32,45h6v5h-6z M41,45h6v5h-6z M50,45h6v5h-6z M59,45h6v5h-6z M68,45h6v5h-6z M36,53h6v5h-6z M45,53h6v5h-6z M54,53h6v5h-6z M63,53h6v5h-6z M40,61h28v4h-28z"/>
+            <path android:fillColor="#111827" android:pathData="M0,0h108v108h-108z"/>
+            <path android:fillColor="#ffffff" android:pathData="M44,54m-26,0a26,26 0 1,1 52,0a26,26 0 1,1 -52,0"/>
+            <path android:fillColor="#f59e0b" android:pathData="M64,54m-26,0a26,26 0 1,1 52,0a26,26 0 1,1 -52,0"/>
+            <path android:fillColor="#111827" android:pathData="M54,54m-11,0a11,11 0 1,1 22,0a11,11 0 1,1 -22,0"/>
           </vector>
           EOF
-          cat > $P/res/mipmap-anydpi-v26/ic_launcher.xml <<'EOF'
-          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@drawable/ic_bg"/><foreground android:drawable="@drawable/ic_fg"/></adaptive-icon>
-          EOF
-          cat > $J/Avro.java <<'EOF'
-          package com.awal.keyboard;
-          import java.util.*;
-          public class Avro {
-            static final Map<String,String> C=new HashMap<>(), V=new HashMap<>(), S=new HashMap<>();
-            static final Set<String> J=new HashSet<>(Arrays.asList("কক কট কত কম কল কষ কস কষম কষণ গণ গধ গন গম গল ঘন ঙক ঙখ ঙগ ঙঘ ঙম ঙকষ চচ চছ চঞ জজ জঝ জঞ ঞচ ঞছ ঞজ ঞঝ টট টম ডড ণট ণঠ ণড ণঢ ণণ ণম তত তথ তন তম দগ দঘ দদ দধ দভ দম ধন ধম নট নঠ নড নত নথ নদ নধ নন নম নস পট পত পন পপ পল পস ফল বজ বদ বধ বব বল ভল মথ মন মপ মফ মব মভ মম মল লক লগ লট লড লধ লপ লব লভ লম লল শচ শছ শত শন শম শল ষক ষট ষঠ ষণ ষপ ষফ ষম সক সখ সট সত সথ সন সপ সফ সম সল হণ হন হম হল".split(" ")));
-            static void put(Map<String,String> m,String s){for(String p:s.split(" ")){int i=p.indexOf('=');m.put(p.substring(0,i),p.substring(i+1));}}
-            static{
-              put(C,"k=ক kh=খ g=গ gh=ঘ Ng=ঙ c=চ ch=ছ j=জ jh=ঝ NG=ঞ T=ট Th=ঠ D=ড Dh=ঢ N=ণ t=ত th=থ d=দ dh=ধ n=ন p=প ph=ফ f=ফ b=ব bh=ভ v=ভ m=ম z=য r=র l=ল sh=শ S=শ Sh=ষ s=স h=হ R=ড় Rh=ঢ় Y=য় q=ক J=জ\u09bc");
-              put(C,"x=ক+স kx=ক+ষ kkh=ক+ষ ksh=ক+ষ gg=জ+ঞ jNG=জ+ঞ nk=ঙ+ক ngk=ঙ+ক ngg=ঙ+গ nc=ঞ+চ nch=ঞ+ছ nj=ঞ+জ njh=ঞ+ঝ");
-              put(V,"o=অ a=আা i=ইি I=ঈী ee=ঈী u=উু oo=উু U=ঊূ rri=ঋৃ e=এে OI=ঐৈ O=ওো OU=ঔৌ");
-              put(S,"ng=ং :=ঃ ^=ঁ t``=ৎ ,,=্ .=। $=৳ .`=. :`=:");
+          cat > $J/GL.java <<'EOF'
+          package com.awal.fusioncam;
+          import android.graphics.*;
+          import android.opengl.*;
+          import android.opengl.Matrix;
+          import android.view.Surface;
+          import java.nio.*;
+          import javax.microedition.khronos.opengles.GL10;
+          class GL implements GLSurfaceView.Renderer {
+            static final String[] FILTERS={"Original|","Vivid|c=1.12 s=1.4","Soft Pop|c=0.95 s=1.25 b=0.05 z=0.3","Warm|r=1.12 g=1.03 bl=0.88","Cool|r=0.9 g=1.02 bl=1.15","Golden Hour|r=1.18 g=1.05 bl=0.78 z=0.35 v=0.3 s=1.15","Sunset|r=1.25 g=0.95 bl=0.8 c=1.1 v=0.25","Cinema|c=1.2 s=0.9 r=1.05 bl=1.05 v=0.45","Moody|c=1.25 s=0.7 b=-0.05 v=0.5 bl=1.05","Matte|f=0.25 c=0.9 s=0.85","Faded|f=0.35 s=0.7 c=0.9 r=1.04","Pastel|b=0.1 c=0.8 s=0.8 z=0.2","Dreamy|z=0.7 b=0.05 s=1.1 c=0.9","Noir|m=1 c=1.45 v=0.6","B&W|m=1 c=1.1","Silver|m=1 c=0.9 b=0.08 f=0.15","Sepia|m=1 r=1.2 g=0.95 bl=0.7 v=0.3","Cyanotype|m=1 r=0.6 g=0.95 bl=1.3 c=1.1","Film 400|n=0.12 c=1.1 s=0.9 f=0.12 r=1.03 v=0.25","Kodak Gold|r=1.1 g=1.03 bl=0.85 n=0.1 f=0.1 s=1.15","Fuji Green|r=0.95 g=1.1 bl=0.95 n=0.08 c=1.08 f=0.08","Polaroid|r=1.06 bl=0.92 f=0.22 v=0.4 c=0.95 n=0.07 z=0.2","Disposable|c=1.2 s=1.1 v=0.6 n=0.15 r=1.05 fl=0.04 w=6 wi=0.5","Old Photo|m=0.8 r=1.15 bl=0.75 f=0.3 n=0.2 v=0.55 w=6 wi=0.8","Silent Movie|m=1 n=0.25 w=6 wi=1 fl=0.08 v=0.5 c=1.2","8mm Home|r=1.12 bl=0.82 n=0.22 fl=0.06 v=0.5 w=6 wi=0.6 f=0.15","Super 8 Leak|r=1.1 n=0.18 w=4 wi=0.8 fl=0.05 v=0.4 f=0.15","Retro 70s|r=1.15 bl=0.8 f=0.25 s=1.1 n=0.1 v=0.35","Retro 90s|c=1.15 s=1.2 n=0.12 v=0.3 b=0.03 r=1.04","Camcorder|vh=0.5 l=0.35 s=1.1 n=0.1 x=0.004 v=0.2","VHS Tape|vh=1 l=0.5 x=0.008 n=0.18 s=1.2 f=0.15 r=1.05","Glitch|x=0.02 vh=1.5 l=0.2 c=1.2","RGB Split|x=0.012 c=1.1 s=1.2","CRT TV|l=0.7 x=0.005 v=0.55 c=1.2 z=0.3 g=1.05","Pixel Art|px=90 p=6 s=1.3","Mosaic|px=40 s=1.1","Comic|p=4 c=1.3 s=1.5","Posterize|p=5 s=1.3 c=1.1","Neon Night|c=1.35 s=1.6 bl=1.15 r=1.05 z=0.5 b=-0.06 v=0.4","Cyberpunk|r=1.15 g=0.85 bl=1.25 c=1.3 s=1.5 x=0.006 z=0.4","Vaporwave|r=1.15 g=0.9 bl=1.25 s=1.3 f=0.15 z=0.4 x=0.004","Drama|c=1.4 s=0.8 v=0.5 b=-0.03","HDR Pop|c=1.25 s=1.35 z=0.15","Crisp Day|c=1.15 s=1.2 b=0.03","Rain|w=1 wi=0.7 c=1.05 s=0.8 r=0.95 bl=1.06 v=0.35","Heavy Rain|w=1 wi=1 s=0.65 r=0.9 bl=1.1 b=-0.05 v=0.5","Storm|w=5 wi=1 s=0.6 r=0.9 bl=1.1 c=1.2 b=-0.08 v=0.55","Snow|w=2 wi=0.8 b=0.08 bl=1.08 s=0.8 f=0.1","Blizzard|w=2 wi=1.4 b=0.12 bl=1.1 s=0.6 z=0.3","Fog|w=3 wi=0.7 s=0.7 c=0.9","Misty Morning|w=3 wi=0.5 r=1.04 bl=0.97 z=0.35 f=0.1","Overcast|s=0.65 c=0.9 b=-0.02 r=0.97 bl=1.06","Sunny Glow|w=4 wi=0.8 r=1.12 g=1.04 bl=0.9 s=1.2 z=0.4","Light Leak|w=4 wi=1.2 r=1.08 f=0.1 n=0.06","Autumn|r=1.18 g=1.02 bl=0.8 s=1.3 c=1.08 v=0.3","Winter Cold|r=0.88 g=0.98 bl=1.18 s=0.75 b=0.04 c=1.05","Spring Bloom|r=1.03 g=1.08 s=1.35 z=0.3 b=0.04","Desert Heat|r=1.2 g=1.05 bl=0.78 c=1.1 s=0.9 z=0.2","Midnight|r=0.8 g=0.9 bl=1.2 b=-0.1 c=1.2 s=0.8 v=0.5","Dusty Film|w=6 wi=1 f=0.2 r=1.05 n=0.12 s=0.9"};
+            static final String FS="@X\n#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\nvarying vec2 vT,vU,vD,vE;\nuniform @S uS;\nuniform float uP[19];\nuniform float uTm,uDro,uWb,uAs;\nfloat h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}\nfloat nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}\nvec3 tx(vec2 d){return texture2D(uS,vT+vD*d.x+vE*d.y).rgb;}\nvoid main(){\nvec2 u=vU,d=vec2(0.);\nif(uP[16]>0.){vec2 n=vec2(uP[16],uP[16]/uAs);d=(floor(u*n)+.5)/n-u;}\nif(uP[17]>0.){float bd=step(.96,h(vec2(floor(u.y*30.),floor(uTm*8.))));d.x+=uP[17]*(bd*.03*(h(vec2(u.y,uTm))-.5)*2.+sin(u.y*40.+uTm*5.)*.0015);}\nfloat sh=uP[10];\nvec3 c=vec3(tx(d+vec2(sh,0.)).r,tx(d).g,tx(d-vec2(sh,0.)).b);\nfloat z=uP[14];\nif(z>0.){vec3 a=(tx(d+vec2(.012,.012))+tx(d+vec2(-.012,.012))+tx(d+vec2(.012,-.012))+tx(d+vec2(-.012,-.012)))*.25;c=mix(c,a,z*.5)+max(a-.55,0.)*z;}\nif(uDro>0.){c=pow(max(c,vec3(0.)),vec3(1.-.35*uDro));c=c/(1.+.25*uDro*c)*(1.+.25*uDro);}\nvec3 tn=vec3(uP[3],uP[4],uP[5]);\nc*=vec3(1.+uWb*.3,1.,1.-uWb*.3)*tn;\nc=(c-.5)*uP[1]+.5+uP[0];\nfloat l=dot(c,vec3(.299,.587,.114));\nc=mix(vec3(l),c,uP[2]);\nc=mix(c,vec3(l)*tn,uP[9]);\nc=c*(1.-uP[6])+uP[6]*.2;\nif(uP[15]>0.)c=floor(c*uP[15]+.5)/uP[15];\nfloat w=uP[12],wi=uP[13];vec2 q=vec2(u.x*uAs,u.y);\nif(abs(w-1.)<.5||abs(w-5.)<.5){float r=0.;\nfor(int i=0;i<2;i++){float fi=float(i);float sc=70.+fi*45.;vec2 g=vec2(q.x*sc+q.y*sc*.12,q.y*sc*.22+uTm*(14.+fi*5.));vec2 id=floor(g),f=fract(g);float x=abs(f.x-.5);\nr+=(1.-smoothstep(0.,.12,x))*smoothstep(0.,.25,f.y)*(1.-smoothstep(.3,1.,f.y))*step(.6,h(id+fi*7.));}\nc=mix(c,vec3(.85,.9,1.),min(r,1.)*.4*min(wi,1.));c*=1.-.12*min(wi,1.);\nif(w>4.5)c+=step(.97,h(vec2(floor(uTm*2.5),3.)))*(.4+.3*sin(uTm*50.));}\nif(abs(w-2.)<.5){float s=0.;\nfor(int i=0;i<3;i++){float fi=float(i);float sc=9.+fi*8.;vec2 g=vec2(q.x*sc+sin(uTm*.6+fi*2.)*.6,q.y*sc+uTm*(.5+fi*.3));vec2 id=floor(g),f=fract(g)-.5;vec2 o=vec2(h(id+3.)-.5,h(id+9.)-.5)*.5;\ns+=(1.-smoothstep(0.,.15-fi*.03,length(f-o)))*step(.45,h(id+fi*13.));}\nc=mix(c,vec3(1.),min(s,1.)*.9*min(wi,1.));}\nif(abs(w-3.)<.5){float fg=nz(q*3.+vec2(uTm*.1,0.))*.6+nz(q*7.-vec2(uTm*.07,0.))*.4;c=mix(c,vec3(.82,.85,.88),clamp(wi*(.3+.5*fg),0.,.9));}\nif(abs(w-4.)<.5){float g=(1.-smoothstep(0.,.9,distance(u,vec2(.1+.1*sin(uTm*.4),.9))))*(.7+.3*sin(uTm*.9));c+=vec3(1.,.5,.15)*g*.5*wi;c+=vec3(1.,.6,.2)*(1.-smoothstep(0.,.8,distance(u,vec2(.95,.05))))*.2*wi;}\nif(abs(w-6.)<.5){float sc=step(.9965,h(vec2(floor(u.x*250.),floor(uTm*12.))))*step(.3,h(vec2(floor(uTm*12.),1.)));float ds=step(.9985,h(floor(q*200.)+floor(uTm*10.)));c=mix(c,vec3(.95),clamp(sc*.5+ds*.7,0.,1.)*wi);}\nc*=1.+uP[18]*(h(vec2(floor(uTm*14.),0.))-.5)*2.;\nc*=1.-uP[11]*.35*(.5+.5*sin(u.y*1000.));\nc+=(h(floor(u*vec2(360.,360./uAs))+fract(uTm)*10.)-.5)*uP[8];\nc*=1.-uP[7]*smoothstep(.3,.95,distance(u,vec2(.5))*1.35);\ngl_FragColor=vec4(clamp(c,0.,1.),1.);}\n";
+            static final String VS="attribute vec2 aP;uniform mat4 uM;varying vec2 vT,vU,vD,vE;void main(){gl_Position=vec4(aP,0.,1.);vec2 u=aP*.5+.5;vU=u;vT=(uM*vec4(u,0.,1.)).xy;vD=(uM*vec4(1.,0.,0.,0.)).xy;vE=(uM*vec4(0.,1.,0.,0.)).xy;}";
+            final MainActivity a;
+            final float[] p=new float[19],stm=new float[16],m=new float[16];
+            final FloatBuffer q=ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
+            int live,still,oes,w,h,rot,rw,rh,tileY,tileS,gap,current;boolean front,ready,mirror=true,dro,strip,paused;
+            volatile float scroll,asp=.75f,wb;
+            SurfaceTexture st;EGLSurface rec;
+            GL(MainActivity a){this.a=a;q.put(new float[]{-1,-1,1,-1,-1,1,1,1}).position(0);filter(0);}
+            void filter(int i){current=i;load(i,p);}
+            static void load(int i,float[] p){
+              String[] keys="b,c,s,r,g,bl,f,v,n,m,x,l,w,wi,z,p,px,vh,fl".split(",");
+              float[] d={0,1,1,1,1,1,0,0,0,0,0,0,0,0,0,0,0,0,0};
+              System.arraycopy(d,0,p,0,19);
+              String[] f=FILTERS[i].split("\\|",-1);
+              for(String kv:f[1].split(" ")){String[] x=kv.split("=");for(int k=0;k<19;k++)if(keys[k].equals(x[0]))p[k]=Float.parseFloat(x[1]);}
             }
-            static boolean consonantAt(String s,int i){return i<s.length()&&(C.containsKey(s.substring(i,i+1))||"wyZ".indexOf(s.charAt(i))>=0);}
-            public static String conv(String s){
-              StringBuilder o=new StringBuilder();
-              String cl="";int last=0,i=0,n=s.length();
-              while(i<n){
-                char ch=s.charAt(i);
-                if(s.startsWith("rr",i)&&!s.startsWith("rri",i)&&consonantAt(s,i+2)){o.append("র্");i+=2;cl="";last=0;continue;}
-                String k=null;Map<String,String> m=null;
-                for(int len=Math.min(3,n-i);len>0&&m==null;len--){
-                  k=s.substring(i,i+len);
-                  m=S.containsKey(k)?S:V.containsKey(k)?V:C.containsKey(k)?C:null;
+            static int shader(int type,String s){int i=GLES20.glCreateShader(type);GLES20.glShaderSource(i,s);GLES20.glCompileShader(i);return i;}
+            static int program(String head,String sampler){
+              int g=GLES20.glCreateProgram();
+              GLES20.glAttachShader(g,shader(GLES20.GL_VERTEX_SHADER,VS));
+              GLES20.glAttachShader(g,shader(GLES20.GL_FRAGMENT_SHADER,FS.replace("@X",head).replace("@S",sampler)));
+              GLES20.glLinkProgram(g);return g;
+            }
+            static void params(int target){
+              GLES20.glTexParameteri(target,GLES20.GL_TEXTURE_MIN_FILTER,GLES20.GL_LINEAR);
+              GLES20.glTexParameteri(target,GLES20.GL_TEXTURE_MAG_FILTER,GLES20.GL_LINEAR);
+              GLES20.glTexParameteri(target,GLES20.GL_TEXTURE_WRAP_S,GLES20.GL_CLAMP_TO_EDGE);
+              GLES20.glTexParameteri(target,GLES20.GL_TEXTURE_WRAP_T,GLES20.GL_CLAMP_TO_EDGE);
+            }
+            public void onSurfaceCreated(GL10 g,javax.microedition.khronos.egl.EGLConfig c){
+              live=program("#extension GL_OES_EGL_image_external : require","samplerExternalOES");
+              still=program("","sampler2D");
+              int[] t=new int[1];GLES20.glGenTextures(1,t,0);oes=t[0];
+              GLES20.glBindTexture(36197,oes);params(36197);
+              st=new SurfaceTexture(oes);
+              st.setOnFrameAvailableListener(x->a.view.requestRender());
+              ready=true;a.runOnUiThread(()->{a.close();a.open();});
+            }
+            public void onSurfaceChanged(GL10 g,int x,int y){w=x;h=y;}
+            void draw(int prog,int target,int tex,float[] mat,float aspect,float[] p){
+              GLES20.glUseProgram(prog);
+              GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(prog,"uM"),1,false,mat,0);
+              GLES20.glUniform1fv(GLES20.glGetUniformLocation(prog,"uP"),19,p,0);
+              GLES20.glUniform1f(GLES20.glGetUniformLocation(prog,"uTm"),(System.nanoTime()/1000000%100000)/1000f);
+              GLES20.glUniform1f(GLES20.glGetUniformLocation(prog,"uAs"),aspect);
+              GLES20.glUniform1f(GLES20.glGetUniformLocation(prog,"uDro"),dro?1:0);
+              GLES20.glUniform1f(GLES20.glGetUniformLocation(prog,"uWb"),wb);
+              int at=GLES20.glGetAttribLocation(prog,"aP");
+              GLES20.glEnableVertexAttribArray(at);
+              GLES20.glVertexAttribPointer(at,2,GLES20.GL_FLOAT,false,8,q);
+              GLES20.glActiveTexture(GLES20.GL_TEXTURE0);GLES20.glBindTexture(target,tex);
+              GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP,0,4);
+            }
+            static int[] rect(int w,int h,float a){
+              int rw=w,rh=Math.round(w/a);
+              if(rh>h){rh=h;rw=Math.round(h*a);}
+              return new int[]{(w-rw)/2,(h-rh)/2,rw,rh};
+            }
+            float[] matrix(float a){
+              float[] t=new float[16],out=new float[16];
+              Matrix.setIdentityM(t,0);Matrix.translateM(t,0,.5f,.5f,0);
+              if(Math.abs(stm[0])>.5f)Matrix.rotateM(t,0,rot,0,0,1);
+              Matrix.scaleM(t,0,(front&&mirror?-1:1)*Math.min(1,a/.75f),Math.min(1,.75f/a),1);
+              Matrix.translateM(t,0,-.5f,-.5f,0);
+              Matrix.multiplyMM(out,0,stm,0,t,0);
+              return out;
+            }
+            public void onDrawFrame(GL10 g){
+              st.updateTexImage();st.getTransformMatrix(stm);
+              float a=asp;float[] m=matrix(a);
+              int[] r=rect(w,h,a);
+              GLES20.glViewport(0,0,w,h);GLES20.glClearColor(0,0,0,1);GLES20.glClear(16384);
+              GLES20.glViewport(r[0],r[1],r[2],r[3]);draw(live,36197,oes,m,a,p);
+              if(strip){
+                float[] q2=new float[19],sq=matrix(1);
+                for(int i=0;i<FILTERS.length;i++){
+                  int x=Math.round(gap+i*(tileS+gap)-scroll);
+                  if(x+tileS<0||x>w)continue;
+                  load(i,q2);GLES20.glViewport(x,h-tileY-tileS,tileS,tileS);draw(live,36197,oes,sq,1,q2);
                 }
-                if(m==null&&Character.isUpperCase(ch)&&"YZ".indexOf(ch)<0){
-                  k=String.valueOf(Character.toLowerCase(ch));
-                  m=V.containsKey(k)?V:C.containsKey(k)?C:null;
+              }
+              if(rec!=null&&!paused){
+                EGLDisplay d=EGL14.eglGetCurrentDisplay();
+                EGLSurface screen=EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW);
+                EGLContext c=EGL14.eglGetCurrentContext();
+                EGL14.eglMakeCurrent(d,rec,rec,c);
+                GLES20.glViewport(0,0,rw,rh);draw(live,36197,oes,m,a,p);
+                EGLExt.eglPresentationTimeANDROID(d,rec,System.nanoTime());
+                EGL14.eglSwapBuffers(d,rec);
+                EGL14.eglMakeCurrent(d,screen,screen,c);
+              }
+            }
+            void startRec(Surface s){
+              EGLDisplay d=EGL14.eglGetCurrentDisplay();
+              int[] att={EGL14.EGL_RED_SIZE,8,EGL14.EGL_GREEN_SIZE,8,EGL14.EGL_BLUE_SIZE,8,EGL14.EGL_ALPHA_SIZE,8,EGL14.EGL_RENDERABLE_TYPE,4,0x3142,1,EGL14.EGL_NONE};
+              EGLConfig[] c=new EGLConfig[1];int[] n=new int[1];
+              EGL14.eglChooseConfig(d,att,0,c,0,1,n,0);
+              rec=EGL14.eglCreateWindowSurface(d,c[0],s,new int[]{EGL14.EGL_NONE},0);
+            }
+            void stopRec(){if(rec!=null){EGL14.eglDestroySurface(EGL14.eglGetCurrentDisplay(),rec);rec=null;}}
+            static Bitmap turn(Bitmap b,int deg,float sx,float sy){
+              android.graphics.Matrix x=new android.graphics.Matrix();x.postRotate(deg);x.postScale(sx,sy);
+              return Bitmap.createBitmap(b,0,0,b.getWidth(),b.getHeight(),x,true);
+            }
+            Bitmap apply(Bitmap src){
+              Bitmap in=turn(src,0,1,-1);
+              int bw=in.getWidth(),bh=in.getHeight();
+              int[] t=new int[2],f=new int[1];
+              GLES20.glGenTextures(2,t,0);
+              GLES20.glBindTexture(3553,t[0]);params(3553);GLUtils.texImage2D(3553,0,in,0);
+              GLES20.glBindTexture(3553,t[1]);params(3553);GLES20.glTexImage2D(3553,0,6408,bw,bh,0,6408,5121,null);
+              GLES20.glGenFramebuffers(1,f,0);GLES20.glBindFramebuffer(36160,f[0]);
+              GLES20.glFramebufferTexture2D(36160,36064,3553,t[1],0);
+              Bitmap out=null;
+              if(GLES20.glCheckFramebufferStatus(36160)==36053){
+                float[] id=new float[16];Matrix.setIdentityM(id,0);
+                GLES20.glViewport(0,0,bw,bh);draw(still,3553,t[0],id,bw/(float)bh,p);
+                ByteBuffer buf=ByteBuffer.allocateDirect(bw*bh*4);
+                GLES20.glReadPixels(0,0,bw,bh,6408,5121,buf);
+                if(GLES20.glGetError()==0){out=Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888);out.copyPixelsFromBuffer(buf);out=turn(out,0,1,-1);}
+              }
+              GLES20.glBindFramebuffer(36160,0);GLES20.glDeleteFramebuffers(1,f,0);GLES20.glDeleteTextures(2,t,0);
+              return out;
+            }
+          }
+          EOF
+          cat > $J/Hdr.java <<'EOF'
+          package com.awal.fusioncam;
+          import android.graphics.Bitmap;
+          class Hdr {
+            static Bitmap fuse(Bitmap[] in){
+              int n=in.length,w=in[0].getWidth(),h=in[0].getHeight(),sw=Math.max(2,w/24),sh=Math.max(2,h/24);
+              float[][] wt=new float[n][sw*sh];
+              for(int k=0;k<n;k++){
+                int[] s=new int[sw*sh];
+                Bitmap.createScaledBitmap(in[k],sw,sh,true).getPixels(s,0,sw,0,0,sw,sh);
+                for(int i=0;i<s.length;i++){
+                  double l=(.299*(s[i]>>16&255)+.587*(s[i]>>8&255)+.114*(s[i]&255))/255-.5;
+                  wt[k][i]=(float)Math.exp(-l*l/.08)+.001f;
                 }
-                if(m==C){
-                  String v=C.get(k),key=v.replace("+",""),out=v.replace("+","্");
-                  if(last==1&&!cl.isEmpty()&&(J.contains(cl+key)||(k.equals("r")&&!cl.endsWith("র")))){o.append('্');cl+=key;}
-                  else cl=key;
-                  o.append(out);last=1;
-                }else if(m==V){
-                  String v=V.get(k);
-                  if(last==1)o.append(v.substring(1));
-                  else if(last==2&&k.equals("a"))o.append("য়া");
-                  else o.append(v.charAt(0));
-                  last=2;cl="";
-                }else if(m==S){
-                  String v=S.get(k);
-                  if(k.equals(".")&&i>0&&i+1<n&&Character.isDigit(s.charAt(i-1))&&Character.isDigit(s.charAt(i+1)))v=".";
-                  o.append(v);last=0;cl="";
-                }else{
-                  k=s.substring(i,i+1);
-                  if(ch=='y'||ch=='Z'){
-                    if(last==1){o.append("্য");cl="";}
-                    else if(ch=='Z'){o.append("য");last=1;cl="য";}
-                    else{o.append(last==2?"য়":"ইয়");last=1;cl="";}
-                  }else if(ch=='w'){
-                    if(last==1){o.append("্ব");cl="";}else{o.append("ওয়");last=1;cl="";}
-                  }else{
-                    if(ch>='0'&&ch<='9')o.append((char)('০'+ch-'0'));else if(ch!='`')o.append(ch);
-                    last=0;cl="";
+              }
+              Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+              int[][] row=new int[n][w];int[] o=new int[w];
+              for(int y=0;y<h;y++){
+                for(int k=0;k<n;k++)in[k].getPixels(row[k],0,w,0,y,w,1);
+                float fy=y*(sh-1f)/h;int y0=(int)fy;float ty=fy-y0;
+                for(int x=0;x<w;x++){
+                  float fx=x*(sw-1f)/w;int x0=(int)fx;float tx=fx-x0;int a=y0*sw+x0,b=a+sw;
+                  float r=0,g=0,bl=0,sum=0;
+                  for(int k=0;k<n;k++){
+                    float[] m=wt[k];
+                    float v=(m[a]*(1-tx)+m[a+1]*tx)*(1-ty)+(m[b]*(1-tx)+m[b+1]*tx)*ty;
+                    int c=row[k][x];r+=v*(c>>16&255);g+=v*(c>>8&255);bl+=v*(c&255);sum+=v;
                   }
+                  o[x]=0xff000000|(int)(r/sum)<<16|(int)(g/sum)<<8|(int)(bl/sum);
                 }
-                i+=k.length();
+                out.setPixels(o,0,w,0,y,w,1);
               }
-              return o.toString();
+              return out;
             }
-          }
-          EOF
-          cat > $J/KeyboardService.java <<'EOF'
-          package com.awal.keyboard;
-          import android.content.*;
-          import android.graphics.Color;
-          import android.graphics.Paint;
-          import android.graphics.Canvas;
-          import android.graphics.drawable.Drawable;
-          import android.graphics.drawable.InsetDrawable;
-          import android.graphics.drawable.GradientDrawable;
-          import android.inputmethodservice.InputMethodService;
-          import android.os.*;
-          import android.text.InputType;
-          import android.view.*;
-          import android.view.inputmethod.*;
-          import android.widget.*;
-          import org.json.JSONArray;
-          import java.util.*;
-          public class KeyboardService extends InputMethodService {
-            static final String[] NAMES={"Light","Sky","Crimson","Rose","Peach","Forest","Teal","Mint","Blue","Indigo","Purple","Lavender","Slate","Midnight","Charcoal","AMOLED","Sunset","Coffee","Sand","Pearl"};
-          static final int[][] T={{0xffe9ebf0,0xffe9ebf0,0xffffffff,0xff1c1c1e,0xffd3d7df,0xff1a73e8,0xff8a8f98},{0xffa9c4f5,0xfff0c4f2,0xe6ffffff,0xff222244,0x88ffffff,0xff4da3ff,0xff666688},{0xffb01e24,0xff780a3c,0x33ffffff,0xffffffff,0x22ffffff,0xffe53935,0xccffffff},{0xfff3b6cc,0xffea8db0,0x77ffffff,0xff4a1530,0x44ffffff,0xffff6b9a,0xff7a3550},{0xffffc09a,0xffff7fa0,0x66ffffff,0xff4a1f1f,0x33ffffff,0xffff5c8a,0xff7a3f3f},{0xff2e7d32,0xff1b5e20,0x33ffffff,0xffffffff,0x22ffffff,0xff4caf50,0xccffffff},{0xff00796b,0xff004d40,0x33ffffff,0xffffffff,0x22ffffff,0xff00bfa5,0xccffffff},{0xffa8ebd3,0xff5ba8c4,0x88ffffff,0xff12384a,0x44ffffff,0xff26a69a,0xff2e6070},{0xff1e6fd9,0xff0d47a1,0x33ffffff,0xffffffff,0x22ffffff,0xff29b6f6,0xccffffff},{0xff283593,0xff1a237e,0x33ffffff,0xffffffff,0x22ffffff,0xff5c6bc0,0xccffffff},{0xff6a1b9a,0xff4a148c,0x33ffffff,0xffffffff,0x22ffffff,0xff29b6f6,0xccffffff},{0xffdcc8f7,0xff9fc4f8,0x88ffffff,0xff2b2250,0x44ffffff,0xff5aa9ff,0xff5a4f80},{0xff455a64,0xff263238,0x2effffff,0xffffffff,0x1affffff,0xff78909c,0xccffffff},{0xff1b1535,0xff0b2a44,0x26ffffff,0xffffffff,0x16ffffff,0xff3f5fa8,0xccffffff},{0xff3a3a3a,0xff222222,0x2effffff,0xffffffff,0x1affffff,0xff2f4b7c,0xccffffff},{0xff000000,0xff000000,0xff1b1b1b,0xffeeeeee,0xff101010,0xff5b8def,0xff888888},{0xff1f1560,0xffb03a9e,0x2effffff,0xffffffff,0x1affffff,0xffec407a,0xccffffff},{0xff5d4037,0xff3e2723,0x2effffff,0xffffffff,0x1affffff,0xffd7803f,0xccffffff},{0xfff5e6c8,0xffebd3a8,0xaaffffff,0xff4a3b1e,0x66ffffff,0xffd08a3c,0xff7a6a44},{0xffffffff,0xfff2f2f5,0xfff1f2f6,0xff111111,0xffe1e3ea,0xff2962ff,0xff888888}};
-          static final String EMOJI="😀 😃 😄 😁 😆 😅 😂 🤣 😊 🙂 😉 😍 🥰 😘 😗 😋 😛 😜 🤪 😎 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 🥱 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 🤡 💩 👻 💀 👽 👾 🤖 🎃 😺 😸 😹 😻 😼 😽 🙀 😿 😾 👋 🤚 ✋ 🖖 👌 🤌 ✌ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👍 👎 ✊ 👊 👏 🙌 🤝 🙏 💪 ❤ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 💕 💞 💓 💗 💖 💘 💝 🔥 ✨ ⭐ 🌟 💯 ✅ ❌ 🎉 🎁 🌹 🌸 ☀ 🌙 ☕ 🍕 🍔 🍟 🍎 🎂 🏆 ⚽ 🏏 🚗 ✈ 🏠 📱 💻 📷 🎵 🇧🇩 🇵🇸";
-          static final String[] MATH={"+ − × ÷ ± ∓ = ≠ ≈ ≡ ≅ ∼ ≃ ≤ ≥ < > ≪ ≫ ∝ ∞ √ ∛ ∜ ∑ ∏ ∫ ∬ ∭ ∮ ∂ ∇ ∆ % ‰ ° ′ ″ ½ ⅓ ¼ ¾ ⅔ ⅕ ⅛ π θ α β γ δ ε ζ η λ μ ν ξ ρ σ τ φ χ ψ ω Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω ∈ ∉ ∋ ⊂ ⊃ ⊆ ⊇ ∪ ∩ ∅ ∀ ∃ ∄ ∴ ∵ ∧ ∨ ¬ ⊕ ⊗ ⇒ ⇔ ⟹ → ← ↑ ↓ ↔ ∠ ⊥ ∥ ∘ · ⋅ ⌊ ⌋ ⌈ ⌉ ⟨ ⟩ ‖ ℝ ℕ ℤ ℚ ℂ ℓ ℏ ∖ ⊄ ⊈ ≜ ≔ ⁄ ‼","⁰ ¹ ² ³ ⁴ ⁵ ⁶ ⁷ ⁸ ⁹ ⁺ ⁻ ⁼ ⁽ ⁾ ᵃ ᵇ ᶜ ᵈ ᵉ ᶠ ᵍ ʰ ⁱ ʲ ᵏ ˡ ᵐ ⁿ ᵒ ᵖ ᑫ ʳ ˢ ᵗ ᵘ ᵛ ʷ ˣ ʸ ᶻ ᴬ ᴮ ᴰ ᴱ ᴳ ᴴ ᴵ ᴶ ᴷ ᴸ ᴹ ᴺ ᴼ ᴾ ᴿ ᵀ ᵁ ⱽ ᵂ","₀ ₁ ₂ ₃ ₄ ₅ ₆ ₇ ₈ ₉ ₊ ₋ ₌ ₍ ₎ ₐ ₑ ₕ ᵢ ⱼ ₖ ₗ ₘ ₙ ₒ ₚ ᵣ ₛ ₜ ᵤ ᵥ ₓ"};
-            final StringBuilder buf=new StringBuilder();
-            final Handler h=new Handler(Looper.getMainLooper());
-            final List<String> clips=new ArrayList<>();
-            SharedPreferences sp;ClipboardManager cm;
-            LinearLayout root,sug,body;
-            boolean bn,latin,secret,shift,ctrl,alt;
-            final List<String> pins=new ArrayList<>();
-            int math;
-            Runnable pending,pendingHold;
-            final List<K> letterKeys=new ArrayList<>();K shiftKey;
-            final Runnable longRun=()->{Runnable r=pendingHold;pending=null;pendingHold=null;if(r!=null)r.run();};
-            final Runnable sugRun=this::refresh;
-            void commit(){h.removeCallbacks(longRun);Runnable r=pending;pending=null;pendingHold=null;if(r!=null)r.run();}
-            boolean pinTab;
-            String panel="abc";
-            int[] c=T[0];
-            @Override public void onCreate(){
-              super.onCreate();
-              sp=getSharedPreferences("kb",0);bn=sp.getBoolean("bn",true);
-              load("clips",clips);load("pins",pins);
-              cm=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-              cm.addPrimaryClipChangedListener(this::grab);
-            }
-            void load(String k,List<String> l){try{JSONArray a=new JSONArray(sp.getString(k,"[]"));for(int i=0;i<a.length();i++)l.add(a.getString(i));}catch(Exception e){}}
-            void grab(){
-              ClipData d=cm.getPrimaryClip();
-              if(d==null||d.getItemCount()==0)return;
-              PersistableBundle x=d.getDescription().getExtras();
-              if(x!=null&&x.getBoolean("android.content.extra.IS_SENSITIVE"))return;
-              CharSequence t=d.getItemAt(0).coerceToText(this);
-              if(t==null||t.toString().trim().isEmpty())return;
-              if(pins.contains(t.toString()))return;
-              clips.remove(t.toString());clips.add(0,t.toString());
-              while(clips.size()>50)clips.remove(50);
-              saveClips();
-            }
-            void saveClips(){sp.edit().putString("clips",new JSONArray(clips).toString()).putString("pins",new JSONArray(pins).toString()).apply();}
-            @Override public View onCreateInputView(){root=col();build();return root;}
-            @Override public boolean onEvaluateFullscreenMode(){return false;}
-            @Override public void onStartInputView(EditorInfo e,boolean r){
-              super.onStartInputView(e,r);
-              buf.setLength(0);shift=ctrl=alt=false;
-              int cls=e.inputType&InputType.TYPE_MASK_CLASS,v=e.inputType&InputType.TYPE_MASK_VARIATION;
-              secret=cls==1&&(v==128||v==144||v==224)||cls==2&&v==16;
-              latin=cls!=1||secret||v==32||v==208||v==16;
-              panel=cls==2||cls==3||cls==4?"num":"abc";
-              build();
-            }
-            @Override public void onUpdateSelection(int a,int b,int s,int e,int cs,int ce){
-              super.onUpdateSelection(a,b,s,e,cs,ce);
-              if(buf.length()>0&&ce!=-1&&(s!=ce||e!=ce)){flush();suggest();}
-            }
-            boolean bangla(){return bn&&!latin;}
-            int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
-            LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-            int size(int v){return dp(v*sp.getInt("h",115)/100f);}
-            int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
-            LinearLayout row(LinearLayout parent,int height){LinearLayout l=new LinearLayout(this);parent.addView(l,-1,size(height));return l;}
-            GradientDrawable box(int color){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(8));return g;}
-          InsetDrawable inset(Drawable d,int left,int right){return new InsetDrawable(d,left,dp(3),right,dp(3));}
-          void fill(TextView t,int color){t.setBackground(inset(box(color),dp(3),dp(3)));}
-          class K extends TextView{
-            String hint="";Runnable hold;
-            K(){super(KeyboardService.this);}
-            @Override protected void onDraw(Canvas v){
-              super.onDraw(v);
-              if(hint.isEmpty())return;
-              Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setColor(c[6]);p.setTextSize(dp(12));p.setTextAlign(Paint.Align.RIGHT);
-              v.drawText(hint,getWidth()-getPaddingRight()-dp(4),getPaddingTop()+dp(13),p);
-            }
-          }
-          K key(LinearLayout r,String label,float weight,Runnable tap){
-            K t=new K();
-            t.setText(label);t.setTextColor(c[3]);t.setTextSize(label.length()>2?15:22);t.setGravity(Gravity.CENTER);fill(t,c[2]);
-            r.addView(t,new LinearLayout.LayoutParams(0,-1,weight));
-            t.setOnTouchListener((x,e)->{
-                int m=e.getActionMasked();
-                if(m==MotionEvent.ACTION_DOWN){
-                  commit();x.setPressed(true);x.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
-                  pending=tap;pendingHold=t.hold;
-                  if(t.hold!=null)h.postDelayed(longRun,350);
-                }else if(m==MotionEvent.ACTION_UP){x.setPressed(false);if(pending==tap)commit();}
-                else if(m==MotionEvent.ACTION_CANCEL){x.setPressed(false);if(pending==tap){h.removeCallbacks(longRun);pending=null;pendingHold=null;}}
-                return true;
-              });
-            return t;
-          }
-          void flat(LinearLayout r,String label,Runnable tap){key(r,label,1,tap).setBackground(null);}
-          void repeat(TextView t,Runnable a){
-              Runnable loop=new Runnable(){public void run(){a.run();h.postDelayed(this,60);}};
-              t.setOnTouchListener((x,e)->{
-                int m=e.getActionMasked();
-                if(m==MotionEvent.ACTION_DOWN){commit();x.setPressed(true);a.run();h.postDelayed(loop,350);}
-                if(m==MotionEvent.ACTION_UP||m==MotionEvent.ACTION_CANCEL){x.setPressed(false);h.removeCallbacks(loop);}
-                return true;
-              });
-            }
-            void show(String p){panel=p;build();}
-            void build(){
-              if(root==null)return;
-              h.removeCallbacksAndMessages(null);pending=null;pendingHold=null;
-              c=T[sp.getInt("theme",0)];
-          root.removeAllViews();root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{c[0],c[1]}));
-          sug=row(root,40);
-          LinearLayout bar=row(root,40);
-          key(bar,bn?"বা":"EN",1,this::language).hold=()->show("set");
-              ((TextView)bar.getChildAt(0)).setBackground(null);
-          flat(bar,"😊",()->show("emo"));
-          flat(bar,"↔",()->show("edit"));
-          flat(bar,"123",()->show("num"));
-          flat(bar,"📋",()->show("clip"));
-          flat(bar,"↶",()->undo(android.R.id.undo));
-          flat(bar,"∑",()->show("math"));
-          body=col();root.addView(body,-1,-2);
-              root.addView(new View(this),-1,dp(18));
-              switch(panel){
-                case "edit":edit();break;
-                case "num":numbers();break;
-                case "sym":grid("1 2 3 4 5 6 7 8 9 0,@ # $ % & _ - + ( ),* \" ' : ; ! ? / = `,^ ঁ ং ঃ ৎ ্ ৳ । ~ |,< > { } [ ] \\ . , ×");bottom("ABC","abc");break;
-                case "emo":emojis();break;
-                case "clip":clipboard();break;
-                case "math":mathPanel();break;
-                case "set":settings();break;
-                default:letters();
-              }
-              suggest();
-            }
-            void caps(){for(K k:letterKeys){String s=k.getText().toString();k.setText(shift?s.toUpperCase():s.toLowerCase());}if(shiftKey!=null)shiftKey.setText(shift?"⬆":"⇧");}
-          void letters(){
-            letterKeys.clear();
-            String[] rows={"qwertyuiop","asdfghjkl","zxcvbnm"},hints={"1234567890","@#$%&-+()","*\"':;!?"};
-            int half=getResources().getDisplayMetrics().widthPixels/20;
-            for(int i=0;i<3;i++){
-              LinearLayout r=row(body,46);
-              if(i==2){shiftKey=key(r,shift?"⬆":"⇧",1.5f,()->{shift=!shift;caps();});fill(shiftKey,c[4]);}
-              for(int j=0;j<rows[i].length();j++){
-                char ch=rows[i].charAt(j);
-                String s=String.valueOf(shift?Character.toUpperCase(ch):ch),n=String.valueOf(hints[i].charAt(j));
-                boolean edge=i==1&&(j==0||j==8);
-                K k=key(r,s,edge?1.5f:1,()->type(shift?s.toUpperCase():s.toLowerCase()));
-                  letterKeys.add(k);
-                k.hint=n;
-                k.hold=()->{if(Character.isDigit(n.charAt(0)))type(n);else raw(n);};
-                if(edge)k.setBackground(inset(box(c[2]),j==0?half+dp(3):dp(3),j==8?half+dp(3):dp(3)));
-              }
-              if(i==2){K k=key(r,"⌫",1.5f,()->{});fill(k,c[4]);repeat(k,this::del);}
-            }
-            bottom("?123","sym");
-          }
-          void raw(String s){InputConnection ic=getCurrentInputConnection();if(ic==null)return;flush();ic.commitText(s,1);suggest();}
-          void bottom(String label,String target){
-            LinearLayout r=row(body,46);
-            fill(key(r,label,1.5f,()->show(target)),c[4]);
-            key(r,",",1,()->type(","));
-            K space=key(r,bangla()?"বাংলা (Avro)":"English",5,()->type(" "));
-            space.setTextSize(17);space.hold=this::language;
-            key(r,".",1,()->type("."));
-            if(!panel.equals("abc")){K k=key(r,"⌫",1.2f,()->{});fill(k,c[4]);repeat(k,this::del);}
-            K go=key(r,"↵",1.6f,this::enter);fill(go,c[5]);go.setTextColor(0xffffffff);
-          }
-          void mathPanel(){
-            LinearLayout r=row(body,46);
-            fill(key(r,"ABC",1,()->show("abc")),c[4]);
-            String[] tabs={"Math","x²","x₂"};
-            for(int i=0;i<3;i++){int n=i;K t=key(r,tabs[i],1,()->{math=n;build();});if(math==i)fill(t,c[4]);else t.setBackground(null);}
-            K d=key(r,"⌫",1,()->{});fill(d,c[4]);repeat(d,this::del);
-            LinearLayout l=scroller();
-            String[] m=MATH[math].split(" ");
-            for(int i=0;i<m.length;i++){
-              if(i%8==0)r=row(l,46);
-              String s=m[i];
-              key(r,s,1,()->raw(s));
-              if(i==m.length-1)for(int j=i%8;j<7;j++)r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            }
-          }
-          void grid(String spec){
-              for(String line:spec.split(",(?=[^ ])")){
-                LinearLayout r=row(body,46);
-                for(String s:line.split(" "))if(!s.isEmpty())key(r,s,1,()->type(s));
-              }
-            }
-            K gray(LinearLayout r,String label,float weight,Runnable tap){K k=key(r,label,weight,tap);fill(k,c[4]);return k;}
-          void back(LinearLayout r,float weight){K k=gray(r,"⌫",weight,()->{});repeat(k,this::del);}
-          void abcSpace(float weight,boolean del){
-            LinearLayout r=row(body,46);
-            gray(r,"ABC",1,()->show("abc"));
-            key(r,"space",weight,()->type(" ")).setTextSize(16);
-            if(del)back(r,1);
-          }
-          void numbers(){
-            String[] side={"+","-"};
-            String[] lines={"123","456","789"};
-            for(int i=0;i<3;i++){
-              LinearLayout r=row(body,46);
-              for(char ch:lines[i].toCharArray()){String s=String.valueOf(ch);key(r,s,1,()->type(s));}
-              if(i==0)back(r,1);else{String s=side[i-1];gray(r,s,1,()->type(s));}
-            }
-            LinearLayout r=row(body,46);
-            gray(r,"ABC",1,()->show("abc"));
-            gray(r,",",1,()->type(","));
-            key(r,"0",1,()->type("0"));
-            gray(r,".",1,()->type("."));
-            K go=gray(r,"↵",1,this::enter);fill(go,c[5]);go.setTextColor(0xffffffff);
-          }
-          void emojis(){
-            LinearLayout l=scroller(),r=null;
-            String[] e=EMOJI.split(" ");
-            for(int i=0;i<e.length;i++){
-              if(i%8==0)r=row(l,40);
-              String s=e[i];
-              K k=key(r,s,1,()->raw(s));k.setBackground(null);k.setTextSize(24);
-              if(i==e.length-1)for(int j=i%8;j<7;j++)r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            }
-            abcSpace(2.6f,true);
-          }
-          void edit(){
-            LinearLayout r=row(body,40);
-            gray(r,"ESC",1,()->send(KeyEvent.KEYCODE_ESCAPE));
-            gray(r,"TAB",1,()->send(KeyEvent.KEYCODE_TAB));
-            mod(r,"CTRL",ctrl,()->ctrl=!ctrl);
-            mod(r,"ALT",alt,()->alt=!alt);
-            r=row(body,40);
-            nav(r,"PGUP",KeyEvent.KEYCODE_PAGE_UP);nav(r,"PGDN",KeyEvent.KEYCODE_PAGE_DOWN);nav(r,"DEL",KeyEvent.KEYCODE_FORWARD_DEL);
-            gray(r,"REDO",1,()->undo(android.R.id.redo));
-            r=row(body,40);
-            nav(r,"←",KeyEvent.KEYCODE_DPAD_LEFT);nav(r,"↑",KeyEvent.KEYCODE_DPAD_UP);nav(r,"→",KeyEvent.KEYCODE_DPAD_RIGHT);
-            gray(r,"SELECT ALL",1,()->undo(android.R.id.selectAll));
-            r=row(body,40);
-            nav(r,"HOME",KeyEvent.KEYCODE_MOVE_HOME);nav(r,"↓",KeyEvent.KEYCODE_DPAD_DOWN);nav(r,"END",KeyEvent.KEYCODE_MOVE_END);
-            gray(r,"COPY",1,()->undo(android.R.id.copy));
-            r=row(body,40);
-            mod(r,"SELECT",shift,()->shift=!shift);
-            gray(r,"CUT",1,()->undo(android.R.id.cut));
-            gray(r,"PASTE",1,()->undo(android.R.id.paste));
-            back(r,1);
-            abcSpace(3,false);
-          }
-          void mod(LinearLayout r,String label,boolean on,Runnable flip){
-              K t=gray(r,label,1,()->{flip.run();build();});
-              if(on){fill(t,c[5]);t.setTextColor(0xffffffff);}
-            }
-            void nav(LinearLayout r,String label,int code){repeat(gray(r,label,1,()->{}),()->send(code));}
-            void send(int code){
-              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-              flush();
-              int meta=(ctrl?KeyEvent.META_CTRL_ON|KeyEvent.META_CTRL_LEFT_ON:0)|(alt?KeyEvent.META_ALT_ON|KeyEvent.META_ALT_LEFT_ON:0)|(shift?KeyEvent.META_SHIFT_ON|KeyEvent.META_SHIFT_LEFT_ON:0);
-              long now=SystemClock.uptimeMillis();
-              ic.sendKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_DOWN,code,0,meta));
-              ic.sendKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_UP,code,0,meta));
-            }
-            void undo(int id){InputConnection ic=getCurrentInputConnection();if(ic==null)return;flush();ic.performContextMenuAction(id);suggest();}
-            void flush(){
-              InputConnection ic=getCurrentInputConnection();
-              if(buf.length()>0&&ic!=null)ic.finishComposingText();
-              buf.setLength(0);
-            }
-            void type(String s){
-              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-              char ch=s.charAt(0);
-              if((ctrl||alt)&&s.length()==1){
-                int code=KeyEvent.keyCodeFromString("KEYCODE_"+Character.toUpperCase(ch));
-                if(code!=0){send(code);ctrl=alt=shift=false;build();return;}
-              }
-              boolean part=s.length()==1&&(ch<128&&Character.isLetterOrDigit(ch)||"`^:,.$".indexOf(ch)>=0);
-              if(bangla()&&part){
-                buf.append(s);ic.setComposingText(Avro.conv(buf.toString()),1);
-              }else{
-                if(s.equals(" "))learn();
-                flush();ic.commitText(s,1);
-              }
-              if(shift&&panel.equals("abc")){shift=false;caps();}
-              suggest();
-            }
-            void del(){
-              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-              if(buf.length()>0){
-                buf.setLength(buf.length()-1);
-                ic.setComposingText(Avro.conv(buf.toString()),1);
-                if(buf.length()==0)ic.finishComposingText();
-              }else sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
-              suggest();
-            }
-            void enter(){
-              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-              learn();flush();
-              EditorInfo e=getCurrentInputEditorInfo();
-              int a=e.imeOptions&EditorInfo.IME_MASK_ACTION;
-              if((e.imeOptions&EditorInfo.IME_FLAG_NO_ENTER_ACTION)==0&&a!=EditorInfo.IME_ACTION_NONE&&a!=EditorInfo.IME_ACTION_UNSPECIFIED)ic.performEditorAction(a);
-              else sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER);
-            }
-            String before(){
-            InputConnection ic=getCurrentInputConnection();if(ic==null)return "";
-            CharSequence t=ic.getTextBeforeCursor(60,0);return t==null?"":t.toString();
-          }
-          String[] words(){return before().split("[\\s.,!?;:।]+");}
-          String word(){
-            if(buf.length()>0)return Avro.conv(buf.toString());
-            String b=before();String[] p=words();
-            return b.isEmpty()||p.length==0||" \n.,!?;:।".indexOf(b.charAt(b.length()-1))>=0?"":p[p.length-1];
-          }
-          void count(String k){sp.edit().putInt(k,sp.getInt(k,0)+1).apply();}
-          boolean real(String w){return w.length()>0&&w.length()<25&&w.codePoints().allMatch(x->Character.isLetter(x)||Character.getType(x)==Character.NON_SPACING_MARK||Character.getType(x)==Character.COMBINING_SPACING_MARK);}
-          void learn(){
-            if(secret)return;
-            String[] p=words();if(p.length==0)return;
-            String w=p[p.length-1];if(!real(w))return;
-            count("w_"+w);
-            if(p.length>1&&real(p[p.length-2]))count("b_"+p[p.length-2]+" "+w);
-          }
-          void suggest(){h.removeCallbacks(sugRun);h.postDelayed(sugRun,120);}
-          void refresh(){
-            if(sug==null)return;
-            sug.removeAllViews();
-              
-            if(secret)return;
-            String w=word();String[] p=words();
-            String pre=w.isEmpty()?"b_"+(p.length>0?p[p.length-1]:"")+" ":"w_";
-            Map<String,Integer> all=new HashMap<>();
-            for(String s:"আমি তুমি আপনি কেমন আছো ভালো আছি এখন কোথায় ধন্যবাদ আমার তোমার অনেক সুন্দর ভালোবাসি হবে করছি the and you that have what how hello thanks please good morning tomorrow no not night now".split(" "))all.put(s,0);
-            if(w.isEmpty())all.keySet().retainAll(bn?Arrays.asList("আমি","তুমি","কেমন","এখন"):Arrays.asList("the","you","and","how"));
-            for(Map.Entry<String,?> e:sp.getAll().entrySet())if(e.getKey().startsWith(pre))all.put(e.getKey().substring(pre.length()),(Integer)e.getValue());
-            List<String> m=new ArrayList<>();
-            for(String s:all.keySet())if(s.startsWith(w)&&!s.equals(w))m.add(s);
-            m.sort((a,b)->all.get(b)-all.get(a));
-            if(!w.isEmpty())m.add(0,w);
-            
-              for(int i=0;i<Math.min(4,m.size());i++){
-              String s=m.get(i);
-              K k=key(sug,s,1,()->pick(s));k.setBackground(null);k.setTextSize(17);k.setSingleLine(true);
-            }
-          }
-          void pick(String s){
-              InputConnection ic=getCurrentInputConnection();if(ic==null)return;
-              if(buf.length()==0)ic.deleteSurroundingText(word().length(),0);
-              String[] p=words();
-              if(!secret&&buf.length()==0&&p.length>0)count("b_"+p[p.length-1]+" "+s);
-              buf.setLength(0);
-              ic.commitText(s+" ",1);
-              if(!secret)sp.edit().putInt("w_"+s,sp.getInt("w_"+s,0)+1).apply();
-              suggest();
-            }
-            LinearLayout scroller(){
-              ScrollView s=new ScrollView(this);LinearLayout l=col();s.addView(l);
-              body.addView(s,-1,size(138));return l;
-            }
-            void clipboard(){
-            grab();
-            LinearLayout top=row(body,46);
-            gray(top,"ABC",1,()->show("abc"));
-            K a=key(top,"Recent",1.4f,()->{pinTab=false;build();}),b=key(top,"Pinned",1.4f,()->{pinTab=true;build();});
-            fill(pinTab?b:a,c[4]);(pinTab?a:b).setBackground(null);
-            key(top,"Clear",1,()->{(pinTab?pins:clips).clear();saveClips();build();}).setBackground(null);
-            LinearLayout l=scroller(),r=null;
-            List<String> list=pinTab?pins:clips;
-            if(list.isEmpty()){TextView t=new TextView(this);t.setText(pinTab?"Long-press a clip in Recent to pin it":"Copied text will appear here");t.setTextColor(c[3]);t.setGravity(Gravity.CENTER);l.addView(t,-1,dp(96));}
-            for(int i=0;i<list.size();i++){
-              if(i%2==0)r=row(l,52);
-              String s=list.get(i);
-              K t=key(r,s.trim(),1,()->raw(s));
-              t.setTextSize(14);t.setMaxLines(2);t.setGravity(Gravity.TOP|Gravity.LEFT);t.setPadding(dp(10),dp(8),dp(10),dp(6));
-              t.hold=()->{if(pinTab){pins.remove(s);clips.add(0,s);}else{clips.remove(s);pins.add(0,s);}saveClips();build();};
-              if(i==list.size()-1&&i%2==0)r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            }
-          }
-          void language(){
-            flush();bn=!bn;sp.edit().putBoolean("bn",bn).apply();build();
-          }
-          void height(int v){sp.edit().putInt("h",Math.max(80,Math.min(160,v))).apply();build();}
-          void settings(){
-            LinearLayout l=scroller(),r=null;
-            TextView hl=new TextView(this);hl.setTextColor(c[3]);hl.setTextSize(18);hl.setGravity(Gravity.CENTER);l.addView(hl,-1,dp(36));
-            SeekBar sb=new SeekBar(this);sb.setMax(80);sb.setProgress(sp.getInt("h",115)-80);l.addView(sb,-1,dp(40));
-            hl.setText("কিবোর্ডের উচ্চতা: "+sp.getInt("h",115)+"%");
-            sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-              public void onProgressChanged(SeekBar s,int v,boolean u){hl.setText("কিবোর্ডের উচ্চতা: "+(v+80)+"%");}
-              public void onStartTrackingTouch(SeekBar s){}
-              public void onStopTrackingTouch(SeekBar s){height(s.getProgress()+80);}
-            });
-            for(int i=0;i<T.length;i++){
-              if(i%5==0)r=row(l,56);
-              int n=i;
-              K t=key(r,NAMES[i],1,()->{sp.edit().putInt("theme",n).apply();build();});
-              GradientDrawable g=swatch(i);
-              if(i==sp.getInt("theme",0))g.setStroke(dp(3),0xff1a73e8);
-              t.setBackground(inset(g,dp(3),dp(3)));t.setTextColor(T[i][3]);t.setTextSize(12);
-            }
-            gray(row(l,48),bn?"ভাষা: বাংলা (বদলাতে চাপুন)":"Language: English (tap to change)",1,this::language);
-            TextView t=new TextView(this);
-            t.setText(MainActivity.HELP);t.setTextColor(c[3]);t.setTextSize(15);t.setPadding(dp(12),dp(8),dp(12),dp(8));
-            l.addView(t);
-            gray(row(body,46),"ABC",1,()->show("abc"));
-          }
-          static GradientDrawable swatch(int i){GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{T[i][0],T[i][1]});g.setCornerRadius(30);return g;}
           }
           EOF
           cat > $J/MainActivity.java <<'EOF'
-          package com.awal.keyboard;
-          import android.app.Activity;
-          import android.content.Intent;
-          import android.content.SharedPreferences;
-          import android.os.Bundle;
-          import android.provider.Settings;
-          import android.view.inputmethod.InputMethodManager;
+          package com.awal.fusioncam;
+          import android.app.*;
+          import android.content.*;
+          import android.graphics.*;
+          import android.graphics.drawable.GradientDrawable;
+          import android.hardware.camera2.*;
+          import android.hardware.camera2.params.MeteringRectangle;
+          import android.media.*;
+          import android.net.Uri;
+          import android.opengl.GLSurfaceView;
+          import android.os.*;
+          import android.provider.MediaStore;
+          import android.util.Size;
+          import android.view.*;
           import android.widget.*;
+          import java.io.*;
+          import java.util.*;
+          import java.util.concurrent.*;
           public class MainActivity extends Activity {
-            static final String HELP="অভ্র ফনেটিক চার্ট\nঅ o | আ a | ই i | ঈ I, ee | উ u, oo | ঊ U | ঋ rri | এ e | ঐ OI | ও O | ঔ OU\nক k | খ kh | গ g | ঘ gh | ঙ Ng | চ c | ছ ch | জ j | ঝ jh | ঞ NG\nট T | ঠ Th | ড D | ঢ Dh | ণ N | ত t | থ th | দ d | ধ dh | ন n\nপ p | ফ ph, f | ব b | ভ bh, v | ম m | য z | র r | ল l\nশ sh, S | ষ Sh | স s | হ h | ড় R | ঢ় Rh | য় y, Y | ৎ t`` | ং ng | ঃ : | ঁ ^\nরেফ rr | র-ফলা r | য-ফলা y, Z | ব-ফলা w | হসন্ত ,, | দাড়ি . | টাকা $\nযুক্তাক্ষর ঠেকাতে ` (যেমন ek`Ta = একটা)\n` ও ^ আছে ?123 পাতায়\nস্পেস চেপে ধরলে ভাষা বদলাবে\nবা / EN বোতাম চেপে ধরলে থিম ও উচ্চতার সেটিংস";
+            static final String[] RN={"1:1","FULL","3:4","9:16"},PRO={"EV","ISO","SHUTTER","FOCUS","WB"};
+            final Handler ui=new Handler(Looper.getMainLooper());
+            final ExecutorService io=Executors.newSingleThreadExecutor();
+            Handler bg;CameraManager mgr;CameraCharacteristics cc;CameraDevice cam;CameraCaptureSession ses;CaptureRequest.Builder pre;ImageReader rdr;Surface surface;
+            GLSurfaceView view;GL gl;FrameLayout root;View grid,white,tiles;LinearLayout pan;
+            TextView ratioB,gridB,hdrB,droB,mirB,flashB,photoB,videoB,filterB,proB,pauseB,shut,timer;ImageView last;
+            final SeekBar[] bar=new SeekBar[5];final TextView[] val=new TextView[5];
+            int ci,ratio=2,flash,need,sec,orient;boolean video,busy,hdr,recording,paused,gridOn,opening;
+            float zoom=1;long lastExp=10000000;int lastIso=100;
+            MeteringRectangle[] region;
+            final List<byte[]> shots=new ArrayList<>();
+            MediaRecorder mr;ParcelFileDescriptor pfd;Uri vid;
+            final Runnable stuck=()->finishShot();
+            final Runnable tick=new Runnable(){public void run(){if(!paused)sec++;timer.setText(String.format(Locale.US,"● %02d:%02d",sec/60,sec%60));ui.postDelayed(this,1000);}};
+            int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
+            void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+            static GradientDrawable shape(int fill,float radius,int line,int width){GradientDrawable g=new GradientDrawable();g.setColor(fill);g.setCornerRadius(radius);g.setStroke(width,line);return g;}
+            void on(TextView t,boolean v){t.setBackground(shape(v?0xfff59e0b:0x88000000,dp(14),0,0));t.setTextColor(v?0xff000000:-1);}
+            TextView pill(String s,Runnable r){TextView t=new TextView(this);t.setText(s);t.setTextSize(12);t.setGravity(17);t.setPadding(dp(4),dp(8),dp(4),dp(8));t.setOnClickListener(v->r.run());on(t,false);return t;}
+            void add(LinearLayout l,View v,int w,float weight){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(w,-2,weight);p.setMargins(dp(3),0,dp(3),0);l.addView(v,p);}
+            <T> T get(CameraCharacteristics.Key<T> k){return cc.get(k);}
+            float screenAsp(){return view.getWidth()/(float)Math.max(1,view.getHeight());}
+            float aspect(){return ratio==0?1:ratio==1?screenAsp():ratio==2?.75f:.5625f;}
+
+            @Override protected void onCreate(Bundle state){
+              super.onCreate(state);
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+              HandlerThread ht=new HandlerThread("cam");ht.start();bg=new Handler(ht.getLooper());
+              mgr=(CameraManager)getSystemService("camera");
+              root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);
+              gl=new GL(this);view=new GLSurfaceView(this);
+              view.setEGLContextClientVersion(2);view.setEGLConfigChooser(8,8,8,8,0,0);
+              view.setPreserveEGLContextOnPause(true);view.setRenderer(gl);view.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+              gl.tileY=dp(150);gl.tileS=dp(72);gl.gap=dp(8);
+              root.addView(view);
+              ScaleGestureDetector sg=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+                @Override public boolean onScale(ScaleGestureDetector d){
+                  if(cc==null)return true;
+                  zoom=Math.max(1,Math.min(get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM),zoom*d.getScaleFactor()));
+                  update();return true;
+                }
+              });
+              view.setOnTouchListener((v,e)->{
+                sg.onTouchEvent(e);
+                if(e.getAction()==1&&e.getEventTime()-e.getDownTime()<200)focusAt(e.getX(),e.getY());
+                return true;
+              });
+              grid=new View(this){
+                @Override protected void onDraw(Canvas c){
+                  if(!gridOn)return;
+                  int[] r=GL.rect(getWidth(),getHeight(),aspect());
+                  Paint p=new Paint();p.setColor(0x99ffffff);p.setStrokeWidth(dp(1));
+                  for(int i=1;i<3;i++){c.drawLine(r[0]+r[2]*i/3f,r[1],r[0]+r[2]*i/3f,r[1]+r[3],p);c.drawLine(r[0],r[1]+r[3]*i/3f,r[0]+r[2],r[1]+r[3]*i/3f,p);}
+                }
+              };
+              root.addView(grid);
+              tiles=new View(this){
+                float downX,startX;boolean moved;
+                @Override protected void onDraw(Canvas c){
+                  Paint p=new Paint(1);p.setColor(-1);p.setTextSize(dp(10));p.setTextAlign(Paint.Align.CENTER);p.setShadowLayer(4,0,0,0xff000000);
+                  for(int i=0;i<GL.FILTERS.length;i++){
+                    float x=gl.gap+i*(gl.tileS+gl.gap)-gl.scroll;
+                    p.setFakeBoldText(i==gl.current);p.setColor(i==gl.current?0xfff59e0b:-1);
+                    c.drawText(GL.FILTERS[i].split("\\|")[0],x+gl.tileS/2f,gl.tileS+dp(14),p);
+                  }
+                }
+                @Override public boolean onTouchEvent(MotionEvent e){
+                  if(e.getAction()==0){downX=e.getX();startX=gl.scroll;moved=false;}
+                  else if(e.getAction()==2){
+                    if(Math.abs(e.getX()-downX)>dp(8))moved=true;
+                    gl.scroll=Math.max(0,Math.min(GL.FILTERS.length*(gl.tileS+gl.gap)+gl.gap-getWidth(),startX+downX-e.getX()));
+                  }else if(e.getAction()==1&&!moved){
+                    int i=(int)((e.getX()+gl.scroll)/(gl.tileS+gl.gap));
+                    if(i<GL.FILTERS.length)view.queueEvent(()->{gl.filter(i);postInvalidate();});
+                  }
+                  invalidate();view.requestRender();return true;
+                }
+              };
+              FrameLayout.LayoutParams tp=new FrameLayout.LayoutParams(-1,dp(92));tp.topMargin=gl.tileY;
+              tiles.setVisibility(View.GONE);root.addView(tiles,tp);
+              white=new View(this);white.setBackgroundColor(-1);white.setAlpha(0);root.addView(white);
+
+              LinearLayout top=new LinearLayout(this);top.setPadding(dp(4),dp(10),dp(4),0);
+              ratioB=pill("3:4",()->{if(recording||busy)return;ratio=(ratio+1)%4;ratioB.setText(RN[ratio]);gl.asp=aspect();grid.invalidate();});
+              gridB=pill("GRID",()->{gridOn=!gridOn;on(gridB,gridOn);grid.invalidate();});
+              hdrB=pill("HDR",()->{hdr=!hdr;on(hdrB,hdr);});
+              droB=pill("DRO",()->{gl.dro=!gl.dro;on(droB,gl.dro);});
+              mirB=pill("MIRROR",()->{gl.mirror=!gl.mirror;on(mirB,gl.mirror);});
+              on(mirB,true);
+              flashB=pill("⚡OFF",()->{flash=(flash+1)%4;flashB.setText(new String[]{"⚡OFF","⚡AUTO","⚡ON","TORCH"}[flash]);on(flashB,flash>0);update();});
+              TextView swap=pill("CAM",()->{if(recording||busy||opening)return;try{ci=(ci+1)%mgr.getCameraIdList().length;}catch(Exception e){}zoom=1;region=null;close();open();});
+              TextView resB=pill("RES",this::resolution);
+              TextView info=pill("i",()->new AlertDialog.Builder(this).setTitle("FusionCam").setMessage("Creator: Mohammod Abdul Awal\nStudent: Department of English, National University\nMail: awal.sorkar.144@gmail.com").setPositiveButton("OK",null).show());
+              for(TextView t:new TextView[]{ratioB,gridB,hdrB,droB,mirB,flashB,resB,swap,info})add(top,t,0,t==info?.5f:1);
+              root.addView(top,-1,-2);
+              timer=new TextView(this);timer.setTextColor(0xffff4444);timer.setTextSize(18);
+              FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-2,-2,49);mp.topMargin=dp(60);root.addView(timer,mp);
+
+              LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);bottom.setPadding(dp(12),0,dp(12),dp(14));
+              pan=new LinearLayout(this);pan.setOrientation(LinearLayout.VERTICAL);pan.setBackground(shape(0xaa000000,dp(10),0,0));pan.setPadding(dp(10),dp(6),dp(10),dp(6));
+              LinearLayout head=new LinearLayout(this);
+              add(head,pill("RESET",this::reset),0,1);add(head,pill("HIDE",()->{pan.setVisibility(View.GONE);on(proB,false);}),0,1);
+              pan.addView(head);
+              for(int i=0;i<5;i++){
+                LinearLayout r=new LinearLayout(this);r.setGravity(16);
+                TextView n=new TextView(this);n.setText(PRO[i]);n.setTextColor(-1);n.setTextSize(12);r.addView(n,dp(62),-2);
+                bar[i]=new SeekBar(this);r.addView(bar[i],new LinearLayout.LayoutParams(0,dp(32),1));
+                val[i]=new TextView(this);val[i].setTextColor(0xfff59e0b);val[i].setTextSize(12);val[i].setGravity(Gravity.END);r.addView(val[i],dp(64),-2);
+                bar[i].setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                  public void onProgressChanged(SeekBar s,int p,boolean user){sync();update();}
+                  public void onStartTrackingTouch(SeekBar s){}
+                  public void onStopTrackingTouch(SeekBar s){}
+                });
+                pan.addView(r);
+              }
+              pan.setVisibility(View.GONE);bottom.addView(pan);
+              LinearLayout modes=new LinearLayout(this);modes.setGravity(17);modes.setPadding(0,dp(8),0,dp(8));
+              photoB=pill("PHOTO",()->setMode(false));videoB=pill("VIDEO",()->setMode(true));
+              add(modes,photoB,dp(90),0);add(modes,videoB,dp(90),0);bottom.addView(modes);
+              LinearLayout row=new LinearLayout(this);row.setGravity(16);
+              filterB=pill("FILTER",()->{gl.strip=!gl.strip;tiles.setVisibility(gl.strip?0:8);on(filterB,gl.strip);view.requestRender();});
+              proB=pill("PRO",()->{boolean show=pan.getVisibility()!=0;pan.setVisibility(show?0:8);on(proB,show);sync();});
+              pauseB=pill("PAUSE",this::pause);pauseB.setVisibility(View.GONE);
+              last=new ImageView(this);last.setScaleType(ImageView.ScaleType.CENTER_CROP);last.setBackground(shape(0xff333333,dp(10),-1,dp(2)));last.setClipToOutline(true);
+              last.setOnClickListener(v->{if(!recording)startActivity(new Intent(this,Gallery.class));});
+              shut=new TextView(this);shut.setOnClickListener(v->{if(video)record();else shoot();});
+              add(row,filterB,0,1);row.addView(last,dp(52),dp(52));
+              LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(74),dp(74));sp.setMargins(dp(20),0,dp(20),0);row.addView(shut,sp);
+              FrameLayout side=new FrameLayout(this);side.addView(proB,dp(64),-2);side.addView(pauseB,dp(64),-2);row.addView(side,dp(64),-2);
+              add(row,new View(this),0,.3f);
+              bottom.addView(row);
+              root.addView(bottom,new FrameLayout.LayoutParams(-1,-2,80));
+              setContentView(root);
+              for(int i=0;i<5;i++)bar[i].setMax(100);
+              setMode(false);reset();
+              List<String> want=new ArrayList<>(Arrays.asList("android.permission.CAMERA","android.permission.RECORD_AUDIO"));
+              if(Build.VERSION.SDK_INT<29)want.add("android.permission.WRITE_EXTERNAL_STORAGE");
+              requestPermissions(want.toArray(new String[0]),1);
+            }
+            @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){open();}
+            @Override protected void onResume(){
+              super.onResume();view.onResume();open();
+              io.execute(()->{List<Gallery.Item> l=Gallery.items(this);Bitmap t=l.isEmpty()?null:Gallery.thumb(this,l.get(0),200);ui.post(()->last.setImageBitmap(t));});
+            }
+            @Override protected void onPause(){if(recording)record();if(busy)finishShot();close();view.onPause();super.onPause();}
+
+            void setMode(boolean v){
+              if(recording||busy)return;
+              video=v;on(photoB,!v);on(videoB,v);
+              shut.setBackground(shape(v?0xffef4444:-1,dp(40),0xff888888,dp(5)));
+              update();
+            }
+            SharedPreferences prefs(){return getSharedPreferences("cam",0);}
+            void resolution(){
+              if(recording||busy||cc==null)return;
+              List<String> names=new ArrayList<>();List<Integer> widths=new ArrayList<>();
+              if(video){
+                for(int w:new int[]{1080,720,480}){widths.add(w);names.add(w==1080?"Full HD (1080)":w==720?"HD (720)":"SD (480)");}
+              }else{
+                android.hardware.camera2.params.StreamConfigurationMap map=get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                Size[] all=map.getOutputSizes(ImageFormat.JPEG);
+                Arrays.sort(all,(a,b)->b.getWidth()-a.getWidth());
+                for(Size s:all)if(s.getWidth()<=4200&&s.getWidth()>=1024&&Math.abs(s.getWidth()*3-s.getHeight()*4)<s.getHeight()/10&&!widths.contains(s.getWidth())){
+                  widths.add(s.getWidth());names.add(String.format(Locale.US,"%.1f MP (%d × %d)",s.getWidth()*s.getHeight()/1e6,s.getHeight(),s.getWidth()));
+                }
+              }
+              String key=video?"vw":"pw";
+              int now=widths.indexOf(prefs().getInt(key,video?720:widths.isEmpty()?4200:widths.get(0)));
+              new AlertDialog.Builder(this).setTitle(video?"Video resolution":"Photo resolution").setSingleChoiceItems(names.toArray(new String[0]),now,(d,i)->{
+                prefs().edit().putInt(key,widths.get(i)).apply();d.dismiss();
+                if(!video){close();open();}
+              }).show();
+            }
+            void reset(){for(int i=0;i<5;i++)bar[i].setProgress(i==0||i==4?50:0);sync();update();}
+            int ev(){
+              if(cc==null)return 0;
+              android.util.Range<Integer> r=get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+              return Math.round(r.getLower()+bar[0].getProgress()*(r.getUpper()-r.getLower())/100f);
+            }
+            int iso(){
+              android.util.Range<Integer> r=cc==null?null:get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
+              int p=bar[1].getProgress();
+              return r==null||p==0?0:(int)Math.round(r.getLower()*Math.pow(r.getUpper()/(double)r.getLower(),(p-1)/99.0));
+            }
+            long exposure(){
+              android.util.Range<Long> r=cc==null?null:get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE);
+              int p=bar[2].getProgress();
+              return r==null||p==0?0:(long)(r.getLower()*Math.pow(Math.min(r.getUpper(),250000000L)/(double)r.getLower(),(p-1)/99.0));
+            }
+            float focus(){
+              Float f=cc==null?null:get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
+              int p=bar[3].getProgress();
+              return f==null||f==0||p==0?-1:f*(p-1)/99f;
+            }
+            void sync(){
+              if(bar[4]==null||val[4]==null)return;
+              float step=cc==null?0:get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP).floatValue();
+              val[0].setText(String.format(Locale.US,"%+.1f",ev()*step));
+              val[1].setText(iso()==0?"AUTO":""+iso());
+              long e=exposure();val[2].setText(e==0?"AUTO":"1/"+Math.max(1,Math.round(1e9/e)));
+              val[3].setText(focus()<0?"AUTO":String.format(Locale.US,"%.1f",focus()));
+              gl.wb=(bar[4].getProgress()-50)/50f;
+              val[4].setText(String.format(Locale.US,"%+.2f",gl.wb));
+            }
+            android.graphics.Rect crop(){
+              android.graphics.Rect a=get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+              int w=(int)(a.width()/zoom),h=(int)(a.height()/zoom);
+              return new android.graphics.Rect(a.centerX()-w/2,a.centerY()-h/2,a.centerX()+w/2,a.centerY()+h/2);
+            }
+            void apply(CaptureRequest.Builder b){
+              b.set(CaptureRequest.CONTROL_MODE,1);
+              int iso=iso();long exp=exposure();
+              int[] caps=get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES);
+              boolean manual=false;for(int c:caps)if(c==1)manual=iso>0||exp>0;
+              boolean hasFlash=get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+              if(manual){
+                b.set(CaptureRequest.CONTROL_AE_MODE,0);
+                b.set(CaptureRequest.SENSOR_SENSITIVITY,iso>0?iso:lastIso);
+                b.set(CaptureRequest.SENSOR_EXPOSURE_TIME,exp>0?exp:lastExp);
+              }else{
+                b.set(CaptureRequest.CONTROL_AE_MODE,!hasFlash||video?1:flash==1?2:flash==2?3:1);
+                b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,ev());
+              }
+              if(hasFlash)b.set(CaptureRequest.FLASH_MODE,flash==3||video&&flash==2?2:0);
+              int[] af=get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+              float f=focus();
+              if(f>=0){b.set(CaptureRequest.CONTROL_AF_MODE,0);b.set(CaptureRequest.LENS_FOCUS_DISTANCE,f);}
+              else if(af.length>1)b.set(CaptureRequest.CONTROL_AF_MODE,region!=null?1:video?3:4);
+              if(region!=null){
+                if(get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF)>0)b.set(CaptureRequest.CONTROL_AF_REGIONS,region);
+                if(get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE)>0)b.set(CaptureRequest.CONTROL_AE_REGIONS,region);
+              }
+              b.set(CaptureRequest.SCALER_CROP_REGION,crop());
+            }
+            final CameraCaptureSession.CaptureCallback watch=new CameraCaptureSession.CaptureCallback(){
+              @Override public void onCaptureCompleted(CameraCaptureSession s,CaptureRequest q,TotalCaptureResult r){
+                Integer i=r.get(CaptureResult.SENSOR_SENSITIVITY);Long e=r.get(CaptureResult.SENSOR_EXPOSURE_TIME);
+                if(i!=null)lastIso=i;if(e!=null)lastExp=e;
+              }
+            };
+            void update(){
+              if(ses==null||pre==null)return;
+              try{apply(pre);ses.setRepeatingRequest(pre.build(),watch,bg);}catch(Exception e){}
+            }
+            void trigger(CaptureRequest.Key<Integer> key){
+              if(ses==null||pre==null)return;
+              try{apply(pre);pre.set(key,1);ses.capture(pre.build(),watch,bg);pre.set(key,0);update();}catch(Exception e){}
+            }
+            void focusAt(float x,float y){
+              if(cc==null||focus()>=0)return;
+              int[] r=GL.rect(view.getWidth(),view.getHeight(),aspect());
+              float nx=Math.max(0,Math.min(1,(x-r[0])/r[2])),ny=Math.max(0,Math.min(1,(y-r[1])/r[3]));
+              if(gl.front&&gl.mirror)nx=1-nx;
+              float sx=orient==270?1-ny:ny,sy=orient==270?nx:1-nx;
+              android.graphics.Rect c=crop();int s=c.width()/10;
+              int px=Math.max(0,c.left+(int)(sx*c.width())-s/2),py=Math.max(0,c.top+(int)(sy*c.height())-s/2);
+              region=new MeteringRectangle[]{new MeteringRectangle(px,py,s,s,999)};
+              View ring=new View(this);ring.setBackground(shape(0,dp(35),0xfff59e0b,dp(2)));
+              root.addView(ring,dp(70),dp(70));ring.setX(x-dp(35));ring.setY(y-dp(35));
+              ui.postDelayed(()->root.removeView(ring),900);
+              trigger(CaptureRequest.CONTROL_AF_TRIGGER);
+              ui.postDelayed(()->{region=null;update();},4000);
+            }
+            void open(){
+              if(cam!=null||opening||!gl.ready||checkSelfPermission("android.permission.CAMERA")!=0)return;
+              try{
+                String[] ids=mgr.getCameraIdList();
+                String id=ids[ci%ids.length];
+                cc=mgr.getCameraCharacteristics(id);
+                android.hardware.camera2.params.StreamConfigurationMap map=get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                Size ps=best(map.getOutputSizes(SurfaceTexture.class),1600),js=best(map.getOutputSizes(ImageFormat.JPEG),prefs().getInt("pw",4200));
+                gl.st.setDefaultBufferSize(ps.getWidth(),ps.getHeight());
+                orient=get(CameraCharacteristics.SENSOR_ORIENTATION);
+                gl.rot=orient;gl.front=get(CameraCharacteristics.LENS_FACING)==0;gl.asp=aspect();
+                surface=new Surface(gl.st);
+                rdr=ImageReader.newInstance(js.getWidth(),js.getHeight(),ImageFormat.JPEG,4);
+                rdr.setOnImageAvailableListener(r->{
+                  try(Image im=r.acquireNextImage()){
+                    if(im==null)return;
+                    java.nio.ByteBuffer b=im.getPlanes()[0].getBuffer();byte[] d=new byte[b.remaining()];b.get(d);
+                    ui.post(()->{if(!busy)return;shots.add(d);if(shots.size()>=need)finishShot();});
+                  }catch(Exception e){}
+                },bg);
+                opening=true;
+                mgr.openCamera(id,new CameraDevice.StateCallback(){
+                  public void onOpened(CameraDevice d){ui.post(()->{opening=false;cam=d;session();});}
+                  public void onDisconnected(CameraDevice d){d.close();ui.post(()->{opening=false;if(cam==d)cam=null;});}
+                  public void onError(CameraDevice d,int e){d.close();ui.post(()->{opening=false;if(cam==d)cam=null;toast("Camera error "+e);});}
+                },bg);
+              }catch(Exception e){opening=false;toast("Camera error: "+e.getMessage());}
+            }
+            static Size best(Size[] l,int max){
+              Size r=null;
+              for(Size s:l)if(s.getWidth()<=max&&Math.abs(s.getWidth()*3-s.getHeight()*4)<s.getHeight()/10&&(r==null||s.getWidth()>r.getWidth()))r=s;
+              return r!=null?r:l[0];
+            }
+            void session(){
+              try{
+                pre=cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);pre.addTarget(surface);
+                cam.createCaptureSession(Arrays.asList(surface,rdr.getSurface()),new CameraCaptureSession.StateCallback(){
+                  public void onConfigured(CameraCaptureSession s){ui.post(()->{if(cam==null)return;ses=s;sync();update();});}
+                  public void onConfigureFailed(CameraCaptureSession s){ui.post(()->toast("Camera setup failed"));}
+                },bg);
+              }catch(Exception e){toast("Camera setup failed");}
+            }
+            void close(){
+              if(ses!=null){try{ses.close();}catch(Exception e){}ses=null;}
+              if(cam!=null){cam.close();cam=null;}
+              if(rdr!=null){rdr.close();rdr=null;}
+              if(surface!=null){surface.release();surface=null;}
+            }
+            void shoot(){
+              if(ses==null||busy)return;
+              busy=true;shots.clear();
+              boolean pre_=(flash==1||flash==2)&&get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+              if(pre_)trigger(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER);
+              ui.postDelayed(this::still,pre_?700:0);
+            }
+            void still(){
+              if(!busy||ses==null)return;
+              try{
+                List<CaptureRequest> list=new ArrayList<>();
+                int two=Math.round(2/get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP).floatValue());
+                android.util.Range<Integer> range=get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+                int[] offs=hdr&&iso()==0&&exposure()==0?new int[]{-two,0,two}:new int[]{0};
+                for(int off:offs){
+                  CaptureRequest.Builder b=cam.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
+                  b.addTarget(rdr.getSurface());apply(b);
+                  if(offs.length>1)b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,range.clamp(ev()+off));
+                  b.set(CaptureRequest.JPEG_ORIENTATION,orient);b.set(CaptureRequest.JPEG_QUALITY,(byte)95);
+                  list.add(b.build());
+                }
+                need=list.size();
+                if(need>1)toast("HDR: hold steady...");
+                ses.captureBurst(list,null,bg);
+                ui.postDelayed(stuck,8000);
+              }catch(Exception e){busy=false;toast("Capture failed, try again");}
+            }
+            void finishShot(){
+              ui.removeCallbacks(stuck);
+              if(!busy)return;
+              busy=false;
+              if(shots.isEmpty()){toast("No picture from camera, restarting");close();open();return;}
+              List<byte[]> data=new ArrayList<>(shots);boolean full=data.size()==3;
+              white.setAlpha(1);white.animate().alpha(0).setDuration(250);
+              float a=aspect();boolean mir=gl.front&&gl.mirror,filter=gl.current>0||gl.dro||gl.wb!=0;
+              io.execute(()->save(data,full,a,mir,filter));
+            }
+            Bitmap decode(byte[] d,int max)throws IOException{
+              BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+              BitmapFactory.decodeByteArray(d,0,d.length,o);
+              o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>max)o.inSampleSize*=2;
+              o.inJustDecodeBounds=false;
+              int tag=new ExifInterface(new ByteArrayInputStream(d)).getAttributeInt("Orientation",1);
+              return GL.turn(BitmapFactory.decodeByteArray(d,0,d.length,o),tag==6?90:tag==3?180:tag==8?270:0,1,1);
+            }
+            Uri create(String mime,String ext){
+              ContentValues v=new ContentValues();
+              String n="FUS_"+System.currentTimeMillis()+ext;
+              v.put("_display_name",n);v.put("mime_type",mime);
+              if(Build.VERSION.SDK_INT>=29)v.put("relative_path","DCIM/FusionCam");
+              else{File d=new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM),"FusionCam");d.mkdirs();v.put("_data",new File(d,n).getAbsolutePath());}
+              return getContentResolver().insert(mime.startsWith("video")?MediaStore.Video.Media.EXTERNAL_CONTENT_URI:MediaStore.Images.Media.EXTERNAL_CONTENT_URI,v);
+            }
+            void write(Uri u,Bitmap b){
+              try{
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();b.compress(Bitmap.CompressFormat.JPEG,95,bytes);
+                try(OutputStream o=getContentResolver().openOutputStream(u,"wt")){o.write(bytes.toByteArray());}
+              }catch(Exception e){ui.post(()->toast("Effect not applied, original saved"));}
+            }
+            void save(List<byte[]> data,boolean full,float a,boolean mir,boolean filter){
+              try{
+                byte[] main=data.get(full?1:0);
+                Uri u=create("image/jpeg",".jpg");
+                try(OutputStream o=getContentResolver().openOutputStream(u)){o.write(main);}
+                if(!full&&!filter&&!mir&&a==.75f){
+                  Bitmap t=decode(main,960);
+                  ui.post(()->fly(t));
+                  return;
+                }
+                Bitmap b;
+                try{
+                  b=full?Hdr.fuse(new Bitmap[]{decode(data.get(0),2200),decode(main,2200),decode(data.get(2),2200)}):decode(main,4200);
+                }catch(OutOfMemoryError e){b=decode(main,2100);}
+                int[] r=GL.rect(b.getWidth(),b.getHeight(),a);
+                b=Bitmap.createBitmap(b,r[0],r[1],r[2],r[3]);
+                if(mir)b=GL.turn(b,0,-1,1);
+                Bitmap done=b;
+                ui.post(()->fly(Bitmap.createScaledBitmap(done,480,Math.max(1,480*done.getHeight()/done.getWidth()),true)));
+                if(filter)view.queueEvent(()->{try{Bitmap out=gl.apply(done);if(out!=null)io.execute(()->write(u,out));}catch(OutOfMemoryError e){ui.post(()->toast("Not enough memory, original saved"));}});
+                else write(u,done);
+              }catch(Throwable e){ui.post(()->toast("Save problem: "+e.getMessage()));}
+            }
+            void fly(Bitmap b){
+              int[] r=GL.rect(view.getWidth(),view.getHeight(),b.getWidth()/(float)b.getHeight());
+              ImageView f=new ImageView(this);f.setImageBitmap(b);f.setScaleType(ImageView.ScaleType.CENTER_CROP);
+              root.addView(f,r[2],r[3]);f.setX(r[0]);f.setY(r[1]);f.setPivotX(0);f.setPivotY(0);
+              int[] to=new int[2],base=new int[2];last.getLocationInWindow(to);root.getLocationInWindow(base);
+              f.animate().setStartDelay(200).x(to[0]-base[0]).y(to[1]-base[1]).scaleX(last.getWidth()/(float)r[2]).scaleY(last.getHeight()/(float)r[3]).setDuration(450)
+                .withEndAction(()->{root.removeView(f);last.setImageBitmap(b);toast("✓ Saved");});
+            }
+            void pause(){
+              if(mr==null)return;
+              paused=!paused;gl.paused=paused;
+              if(paused)mr.pause();else mr.resume();
+              pauseB.setText(paused?"RESUME":"PAUSE");
+            }
+            void record(){
+              if(recording){
+                recording=false;paused=false;ui.removeCallbacks(tick);timer.setText("");
+                view.queueEvent(()->{gl.stopRec();gl.paused=false;ui.post(this::finishVideo);});
+                pauseB.setVisibility(View.GONE);pauseB.setText("PAUSE");proB.setVisibility(View.VISIBLE);
+                setMode(true);return;
+              }
+              if(ses==null||mr!=null)return;
+              try{
+                vid=create("video/mp4",".mp4");pfd=getContentResolver().openFileDescriptor(vid,"rw");
+                boolean mic=checkSelfPermission("android.permission.RECORD_AUDIO")==0;
+                int vw=prefs().getInt("vw",720);
+                gl.rw=vw;gl.rh=Math.round(vw/aspect()/16)*16;
+                if(gl.rh>1920){gl.rh=1920;gl.rw=Math.round(1920*aspect()/16)*16;}
+                mr=new MediaRecorder();
+                if(mic)mr.setAudioSource(MediaRecorder.AudioSource.CAMCORDER);
+                mr.setVideoSource(MediaRecorder.VideoSource.SURFACE);
+                mr.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+                mr.setOutputFile(pfd.getFileDescriptor());
+                mr.setVideoEncoder(MediaRecorder.VideoEncoder.H264);
+                if(mic){mr.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);mr.setAudioEncodingBitRate(128000);mr.setAudioSamplingRate(44100);}
+                mr.setVideoSize(gl.rw,gl.rh);mr.setVideoFrameRate(30);mr.setVideoEncodingBitRate(vw>=1080?14000000:vw>=720?8000000:4000000);
+                mr.prepare();mr.start();
+                Surface s=mr.getSurface();
+                view.queueEvent(()->gl.startRec(s));
+                recording=true;sec=-1;tick.run();
+                proB.setVisibility(View.GONE);pan.setVisibility(View.GONE);on(proB,false);pauseB.setVisibility(View.VISIBLE);
+                shut.setBackground(shape(0xffef4444,dp(18),-1,dp(5)));
+              }catch(Exception e){toast("Video error: "+e.getMessage());finishVideo();}
+            }
+            void finishVideo(){
+              if(mr==null)return;
+              boolean ok=true;
+              try{mr.stop();}catch(Exception e){ok=false;}
+              mr.release();mr=null;
+              try{pfd.close();}catch(Exception e){}
+              if(ok){toast("✓ Video saved");last.setImageBitmap(Gallery.thumb(this,new Gallery.Item(vid,true,null),200));}
+              else getContentResolver().delete(vid,null,null);
+            }
+          }
+          EOF
+          cat > $J/Gallery.java <<'EOF'
+          package com.awal.fusioncam;
+          import android.app.*;
+          import android.content.*;
+          import android.database.Cursor;
+          import android.graphics.*;
+          import android.media.MediaMetadataRetriever;
+          import android.net.Uri;
+          import android.os.*;
+          import android.provider.MediaStore;
+          import android.util.*;
+          import android.view.*;
+          import android.widget.*;
+          import java.io.*;
+          import java.util.*;
+          public class Gallery extends Activity {
+            static class Item{final Uri uri;final boolean video;final String path;Item(Uri u,boolean v,String p){uri=u;video=v;path=p;}}
+            List<Item> list=new ArrayList<>();
+            FrameLayout root;GridView grid;BaseAdapter ad;View open;
+            final LruCache<Uri,Bitmap> cache=new LruCache<>(120);
+            static List<Item> items(Context c){
+              List<Item> r=new ArrayList<>();
+              try(Cursor q=c.getContentResolver().query(MediaStore.Files.getContentUri("external"),new String[]{"_id","media_type","_data"},"_data LIKE '%/DCIM/FusionCam/%' AND media_type IN (1,3)",null,"date_added DESC,_id DESC")){
+                while(q!=null&&q.moveToNext()){
+                  boolean v=q.getInt(1)==3;
+                  r.add(new Item(ContentUris.withAppendedId(v?MediaStore.Video.Media.EXTERNAL_CONTENT_URI:MediaStore.Images.Media.EXTERNAL_CONTENT_URI,q.getLong(0)),v,q.getString(2)));
+                }
+              }catch(Exception e){}
+              return r;
+            }
+            static Bitmap thumb(Context c,Item i,int size){
+              try{
+                if(Build.VERSION.SDK_INT>=29)return c.getContentResolver().loadThumbnail(i.uri,new Size(size,size),null);
+                if(i.video){MediaMetadataRetriever m=new MediaMetadataRetriever();m.setDataSource(c,i.uri);Bitmap b=m.getFrameAtTime();m.release();return b;}
+                BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=size<400?16:2;
+                try(InputStream in=c.getContentResolver().openInputStream(i.uri)){return BitmapFactory.decodeStream(in,null,o);}
+              }catch(Exception e){return null;}
+            }
             @Override protected void onCreate(Bundle b){
               super.onCreate(b);
-              LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);l.setPadding(40,80,40,40);
-              ImageView i=new ImageView(this);i.setImageResource(R.mipmap.ic_launcher);l.addView(i,-1,220);
-              text(l,"Awal Keyboard",30);
-              text(l,"Bangla (Avro phonetic) and English keyboard with smart next-word suggestions, 50-item clipboard history and many themes.",16);
-              button(l,"1. Enable keyboard",()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
-              button(l,"2. Select keyboard",()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
-              EditText e=new EditText(this);e.setHint("Tap here to test the keyboard");l.addView(e);
-              TextView hl=new TextView(this);hl.setTextSize(20);l.addView(hl);
-              SeekBar sb=new SeekBar(this);sb.setMax(80);sb.setProgress(getSharedPreferences("kb",0).getInt("h",115)-80);l.addView(sb,-1,100);
-              hl.setText("Keyboard height: "+(sb.getProgress()+80)+"%");
-              sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-                public void onProgressChanged(SeekBar s,int v,boolean u){hl.setText("Keyboard height: "+(v+80)+"%");getSharedPreferences("kb",0).edit().putInt("h",v+80).apply();}
-                public void onStartTrackingTouch(SeekBar s){}
-                public void onStopTrackingTouch(SeekBar s){}
-              });
-              text(l,"Themes",22);
-              SharedPreferences sp=getSharedPreferences("kb",0);
-              TextView[] all=new TextView[KeyboardService.T.length];
-              LinearLayout r=null;
-              for(int k=0;k<all.length;k++){
-                if(k%4==0){r=new LinearLayout(this);l.addView(r,-1,160);}
-                int n=k;TextView t=new TextView(this);all[k]=t;
-                t.setText(KeyboardService.NAMES[k]);t.setGravity(17);t.setTextColor(KeyboardService.T[k][3]);
-                LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-1,1);q.setMargins(10,10,10,10);r.addView(t,q);
-                t.setOnClickListener(v->{sp.edit().putInt("theme",n).apply();mark(all,n);});
-              }
-              mark(all,sp.getInt("theme",0));
-              text(l,"Bangla shortcuts (Avro phonetic)",22);
-              text(l,HELP,15);
-              text(l,"Creator: Mohammod Abdul Awal\nStudent: Department of English, National University\nMail: awal.sorkar.144@gmail.com",14);
-              ScrollView s=new ScrollView(this);s.addView(l);setContentView(s);
+              root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);
+              grid=new GridView(this);grid.setNumColumns(3);grid.setHorizontalSpacing(4);grid.setVerticalSpacing(4);
+              int side=getResources().getDisplayMetrics().widthPixels/3;
+              ad=new BaseAdapter(){
+                public int getCount(){return list.size();}
+                public Object getItem(int i){return list.get(i);}
+                public long getItemId(int i){return i;}
+                public View getView(int i,View v,ViewGroup g){
+                  TextView t=v!=null?(TextView)v:new TextView(Gallery.this);
+                  t.setLayoutParams(new AbsListView.LayoutParams(-1,side));t.setTextSize(36);t.setTextColor(-1);t.setGravity(17);
+                  Item x=list.get(i);
+                  Bitmap bm=cache.get(x.uri);
+                  if(bm==null){bm=thumb(Gallery.this,x,300);if(bm!=null)cache.put(x.uri,bm);}
+                  t.setBackground(new android.graphics.drawable.BitmapDrawable(getResources(),bm));
+                  t.setText(x.video?"▶":"");
+                  return t;
+                }
+              };
+              grid.setAdapter(ad);grid.setOnItemClickListener((a,v,i,n)->show(i));
+              root.addView(grid);setContentView(root);
+              requestPermissions(Build.VERSION.SDK_INT>=33?new String[]{"android.permission.READ_MEDIA_IMAGES","android.permission.READ_MEDIA_VIDEO"}:new String[]{"android.permission.READ_EXTERNAL_STORAGE"},2);
+              load();
             }
-            void mark(TextView[] all,int sel){for(int k=0;k<all.length;k++){android.graphics.drawable.GradientDrawable g=KeyboardService.swatch(k);g.setStroke(k==sel?8:2,k==sel?0xff1a73e8:0x55808080);all[k].setBackground(g);}}
-            void text(LinearLayout l,String s,int size){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setPadding(0,20,0,20);l.addView(t);}
-            void button(LinearLayout l,String s,Runnable r){Button b=new Button(this);b.setText(s);b.setOnClickListener(v->r.run());l.addView(b);}
+            @Override public void onRequestPermissionsResult(int c,String[] p,int[] r){load();}
+            void load(){list=items(this);ad.notifyDataSetChanged();setTitle("Gallery");}
+            void close(){if(open!=null){root.removeView(open);open=null;}}
+            @Override public void onBackPressed(){if(open!=null)close();else super.onBackPressed();}
+            void show(int i){
+              close();
+              if(i<0||i>=list.size())return;
+              Item x=list.get(i);
+              FrameLayout f=new FrameLayout(this);f.setBackgroundColor(Color.BLACK);f.setClickable(true);
+              if(x.video){
+                VideoView v=new VideoView(this);v.setVideoURI(x.uri);v.setMediaController(new MediaController(this));
+                f.addView(v,new FrameLayout.LayoutParams(-1,-1,17));v.start();
+              }else{
+                ImageView v=new ImageView(this);
+                try(InputStream in=getContentResolver().openInputStream(x.uri)){
+                  BitmapFactory.Options o=new BitmapFactory.Options();o.inSampleSize=2;v.setImageBitmap(BitmapFactory.decodeStream(in,null,o));
+                }catch(Exception e){}
+                f.addView(v);
+              }
+              LinearLayout bar=new LinearLayout(this);bar.setBackgroundColor(0x99000000);
+              button(bar,"◀",()->show(i-1));
+              button(bar,"SHARE",()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType(x.video?"video/mp4":"image/jpeg").putExtra(Intent.EXTRA_STREAM,x.uri).addFlags(1),"Share")));
+              button(bar,"DELETE",()->new AlertDialog.Builder(this).setMessage("Delete this file?").setNegativeButton("No",null).setPositiveButton("Yes",(d,w)->{
+                try{getContentResolver().delete(x.uri,null,null);close();load();}catch(SecurityException e){Toast.makeText(this,"Android blocked deleting this old file",0).show();}
+              }).show());
+              button(bar,"▶",()->show(i+1));
+              f.addView(bar,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+              root.addView(f);open=f;
+            }
+            void button(LinearLayout l,String s,Runnable r){Button b=new Button(this);b.setText(s);b.setOnClickListener(v->r.run());l.addView(b,new LinearLayout.LayoutParams(0,-2,1));}
           }
           EOF
           U=https://raw.githubusercontent.com/gradle/gradle/v8.7.0
           curl -fsSL $U/gradlew -o gradlew
           curl -fsSL $U/gradle/wrapper/gradle-wrapper.jar -o gradle/wrapper/gradle-wrapper.jar
           chmod +x gradlew
-      - name: Build
-        run: ./gradlew assembleDebug --stacktrace
+      - run: ./gradlew assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: Awal-Keyboard
+          name: FusionCam
           path: app/build/outputs/apk/debug/app-debug.apk
