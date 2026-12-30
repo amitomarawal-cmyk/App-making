@@ -28,7 +28,7 @@ jobs:
           android {
             namespace 'com.awal.fusioncam'
             compileSdk 34
-            defaultConfig { applicationId 'com.awal.fusioncam'; minSdk 26; targetSdk 34; versionCode 4; versionName '4.0' }
+            defaultConfig { applicationId 'com.awal.fusioncam'; minSdk 26; targetSdk 34; versionCode 6; versionName '6.0' }
             compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
           }
           EOF
@@ -200,35 +200,92 @@ jobs:
           package com.awal.fusioncam;
           import android.graphics.Bitmap;
           class Hdr {
-            static Bitmap fuse(Bitmap[] in){
-              int n=in.length,w=in[0].getWidth(),h=in[0].getHeight(),sw=Math.max(2,w/24),sh=Math.max(2,h/24);
-              float[][] wt=new float[n][sw*sh];
-              for(int k=0;k<n;k++){
-                int[] s=new int[sw*sh];
-                Bitmap.createScaledBitmap(in[k],sw,sh,true).getPixels(s,0,sw,0,0,sw,sh);
-                for(int i=0;i<s.length;i++){
-                  double l=(.299*(s[i]>>16&255)+.587*(s[i]>>8&255)+.114*(s[i]&255))/255-.5;
-                  wt[k][i]=(float)Math.exp(-l*l/.08)+.001f;
+            static int[] gray(Bitmap b,int w,int h){
+              int[] p=new int[w*h];
+              Bitmap.createScaledBitmap(b,w,h,true).getPixels(p,0,w,0,0,w,h);
+              for(int i=0;i<p.length;i++)p[i]=((p[i]>>16&255)*77+(p[i]>>8&255)*150+(p[i]&255)*29)>>8;
+              return p;
+            }
+            static int median(int[] g){
+              int[] n=new int[256];for(int v:g)n[v]++;
+              int s=0,i=0;while(i<255&&s+n[i]<g.length/2)s+=n[i++];
+              return i;
+            }
+            static int[] search(Bitmap a,Bitmap b,int w,int cx,int cy,int R,int skip){
+              int h=Math.max(32,w*a.getHeight()/a.getWidth());
+              int[] x=gray(a,w,h),y=gray(b,w,h);int mx=median(x),my=median(y);
+              int m=Math.max(Math.abs(cx),Math.abs(cy))+R;
+              int bx=cx,by=cy;double best=2;
+              for(int dy=cy-R;dy<=cy+R;dy++)for(int dx=cx-R;dx<=cx+R;dx++){
+                int bad=0,all=0;
+                for(int j=m;j<h-m;j+=skip)for(int i=m;i<w-m;i+=skip){
+                  int u=x[j*w+i],v=y[(j-dy)*w+i-dx];
+                  if(Math.abs(u-mx)<5||Math.abs(v-my)<5)continue;
+                  all++;if(u>mx!=v>my)bad++;
                 }
+                double e=all<50?2:bad/(double)all+(Math.abs(dx)+Math.abs(dy))*1e-5;
+                if(e<best){best=e;bx=dx;by=dy;}
               }
-              Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-              int[][] row=new int[n][w];int[] o=new int[w];
-              for(int y=0;y<h;y++){
-                for(int k=0;k<n;k++)in[k].getPixels(row[k],0,w,0,y,w,1);
-                float fy=y*(sh-1f)/h;int y0=(int)fy;float ty=fy-y0;
-                for(int x=0;x<w;x++){
-                  float fx=x*(sw-1f)/w;int x0=(int)fx;float tx=fx-x0;int a=y0*sw+x0,b=a+sw;
-                  float r=0,g=0,bl=0,sum=0;
-                  for(int k=0;k<n;k++){
-                    float[] m=wt[k];
-                    float v=(m[a]*(1-tx)+m[a+1]*tx)*(1-ty)+(m[b]*(1-tx)+m[b+1]*tx)*ty;
-                    int c=row[k][x];r+=v*(c>>16&255);g+=v*(c>>8&255);bl+=v*(c&255);sum+=v;
+              return new int[]{bx,by};
+            }
+            static int[] offset(Bitmap a,Bitmap b){
+              int big=Math.min(a.getWidth(),960);
+              int[] c=search(a,b,240,0,0,8,2),f=search(a,b,big,Math.round(c[0]*big/240f),Math.round(c[1]*big/240f),4,4);
+              float k=a.getWidth()/(float)big;
+              return new int[]{Math.round(f[0]*k),Math.round(f[1]*k)};
+            }
+            static float[] weights(Bitmap b,int w,int h){
+              int[] g=gray(b,w,h);float[] r=new float[w*h];
+              for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                float s=0;
+                for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){
+                  double l=g[Math.max(0,Math.min(h-1,y+j))*w+Math.max(0,Math.min(w-1,x+i))]/255.0-.5;
+                  s+=(float)Math.exp(-l*l/.08)+.02f;
+                }
+                r[y*w+x]=s;
+              }
+              return r;
+            }
+            static Bitmap fuse(Bitmap a,Bitmap b){
+              int[] d=offset(a,b);
+              int w=a.getWidth()-Math.abs(d[0]),h=a.getHeight()-Math.abs(d[1]);
+              a=Bitmap.createBitmap(a,Math.max(0,d[0]),Math.max(0,d[1]),w,h);
+              b=Bitmap.createBitmap(b,Math.max(0,-d[0]),Math.max(0,-d[1]),w,h);
+              int sw=Math.max(2,w/32),sh=Math.max(2,h/32);
+              float[] wa=weights(a,sw,sh),wb=weights(b,sw,sh);
+              int[] pa=new int[w],pb=new int[w];int[][] line=new int[3][w];int[] out=new int[w];
+              Bitmap res=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+              for(int y=0;y<=h;y++){
+                if(y<h){
+                  a.getPixels(pa,0,w,0,y,w,1);b.getPixels(pb,0,w,0,y,w,1);
+                  float fy=y*(sh-1f)/h;int y0=(int)fy;float ty=fy-y0;
+                  int[] to=line[y%3];
+                  for(int x=0;x<w;x++){
+                    float fx=x*(sw-1f)/w;int i=y0*sw+(int)fx,k=i+sw;float tx=fx-(int)fx;
+                    float u=(wa[i]*(1-tx)+wa[i+1]*tx)*(1-ty)+(wa[k]*(1-tx)+wa[k+1]*tx)*ty;
+                    float v=(wb[i]*(1-tx)+wb[i+1]*tx)*(1-ty)+(wb[k]*(1-tx)+wb[k+1]*tx)*ty;
+                    float t=u/(u+v);int p=pa[x],q=pb[x],c=0xff000000;
+                    for(int s=16;s>=0;s-=8)c|=(int)((p>>s&255)*t+(q>>s&255)*(1-t)+.5f)<<s;
+                    to[x]=c;
                   }
-                  o[x]=0xff000000|(int)(r/sum)<<16|(int)(g/sum)<<8|(int)(bl/sum);
                 }
-                out.setPixels(o,0,w,0,y,w,1);
+                if(y>0){
+                  int r=y-1;
+                  int[] mid=line[r%3],up=line[Math.max(0,r-1)%3],down=line[Math.min(h-1,r+1)%3];
+                  for(int x=0;x<w;x++){
+                    int c=mid[x],l=mid[Math.max(0,x-1)],rt=mid[Math.min(w-1,x+1)],o=0xff000000;
+                    for(int s=16;s>=0;s-=8){
+                      int m=c>>s&255,sum=m*2,n=2;
+                      int[] near={up[x]>>s&255,down[x]>>s&255,l>>s&255,rt>>s&255};
+                      for(int z:near)if(Math.abs(z-m)<14){sum+=z;n++;}
+                      o|=(sum/n)<<s;
+                    }
+                    out[x]=o;
+                  }
+                  res.setPixels(out,0,w,0,r,w,1);
+                }
               }
-              return out;
+              return res;
             }
           }
           EOF
@@ -334,7 +391,9 @@ jobs:
               tiles.setVisibility(View.GONE);root.addView(tiles,tp);
               white=new View(this);white.setBackgroundColor(-1);white.setAlpha(0);root.addView(white);
 
-              LinearLayout top=new LinearLayout(this);top.setPadding(dp(4),dp(10),dp(4),0);
+              LinearLayout top=new LinearLayout(this);top.setOrientation(LinearLayout.VERTICAL);top.setPadding(dp(8),dp(10),dp(8),0);
+              LinearLayout line1=new LinearLayout(this),line2=new LinearLayout(this);line2.setPadding(0,dp(6),0,0);
+              top.addView(line1);top.addView(line2);
               ratioB=pill("3:4",()->{if(recording||busy)return;ratio=(ratio+1)%4;ratioB.setText(RN[ratio]);gl.asp=aspect();grid.invalidate();});
               gridB=pill("GRID",()->{gridOn=!gridOn;on(gridB,gridOn);grid.invalidate();});
               hdrB=pill("HDR",()->{hdr=!hdr;on(hdrB,hdr);});
@@ -345,10 +404,11 @@ jobs:
               TextView swap=pill("CAM",()->{if(recording||busy||opening)return;try{ci=(ci+1)%mgr.getCameraIdList().length;}catch(Exception e){}zoom=1;region=null;close();open();});
               TextView resB=pill("RES",this::resolution);
               TextView info=pill("i",()->new AlertDialog.Builder(this).setTitle("FusionCam").setMessage("Creator: Mohammod Abdul Awal\nStudent: Department of English, National University\nMail: awal.sorkar.144@gmail.com").setPositiveButton("OK",null).show());
-              for(TextView t:new TextView[]{ratioB,gridB,hdrB,droB,mirB,flashB,resB,swap,info})add(top,t,0,t==info?.5f:1);
+              for(TextView t:new TextView[]{ratioB,gridB,hdrB,droB,mirB}){t.setSingleLine(true);add(line1,t,0,1);}
+              for(TextView t:new TextView[]{flashB,resB,swap,info}){t.setSingleLine(true);add(line2,t,0,1);}
               root.addView(top,-1,-2);
               timer=new TextView(this);timer.setTextColor(0xffff4444);timer.setTextSize(18);
-              FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-2,-2,49);mp.topMargin=dp(60);root.addView(timer,mp);
+              FrameLayout.LayoutParams mp=new FrameLayout.LayoutParams(-2,-2,49);mp.topMargin=dp(104);root.addView(timer,mp);
 
               LinearLayout bottom=new LinearLayout(this);bottom.setOrientation(LinearLayout.VERTICAL);bottom.setPadding(dp(12),0,dp(12),dp(14));
               pan=new LinearLayout(this);pan.setOrientation(LinearLayout.VERTICAL);pan.setBackground(shape(0xaa000000,dp(10),0,0));pan.setPadding(dp(10),dp(6),dp(10),dp(6));
@@ -381,7 +441,7 @@ jobs:
               add(row,filterB,0,1);row.addView(last,dp(52),dp(52));
               LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(dp(74),dp(74));sp.setMargins(dp(20),0,dp(20),0);row.addView(shut,sp);
               FrameLayout side=new FrameLayout(this);side.addView(proB,dp(64),-2);side.addView(pauseB,dp(64),-2);row.addView(side,dp(64),-2);
-              add(row,new View(this),0,.3f);
+              
               bottom.addView(row);
               root.addView(bottom,new FrameLayout.LayoutParams(-1,-2,80));
               setContentView(root);
@@ -570,32 +630,53 @@ jobs:
               if(pre_)trigger(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER);
               ui.postDelayed(this::still,pre_?700:0);
             }
-            void still(){
-              if(!busy||ses==null)return;
-              try{
-                List<CaptureRequest> list=new ArrayList<>();
-                int two=Math.round(2/get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP).floatValue());
-                android.util.Range<Integer> range=get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
-                int[] offs=hdr&&iso()==0&&exposure()==0?new int[]{-two,0,two}:new int[]{0};
-                for(int off:offs){
-                  CaptureRequest.Builder b=cam.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
-                  b.addTarget(rdr.getSurface());apply(b);
-                  if(offs.length>1)b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,range.clamp(ev()+off));
-                  b.set(CaptureRequest.JPEG_ORIENTATION,orient);b.set(CaptureRequest.JPEG_QUALITY,(byte)95);
-                  list.add(b.build());
-                }
-                need=list.size();
-                if(need>1)toast("HDR: hold steady...");
-                ses.captureBurst(list,null,bg);
-                ui.postDelayed(stuck,8000);
-              }catch(Exception e){busy=false;toast("Capture failed, try again");}
+            CaptureRequest shot(Integer comp,long exp,int iso)throws CameraAccessException{
+            CaptureRequest.Builder b=cam.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
+            b.addTarget(rdr.getSurface());apply(b);
+            if(comp!=null)b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,comp);
+            if(exp>0){
+              b.set(CaptureRequest.CONTROL_AE_MODE,0);b.set(CaptureRequest.SENSOR_EXPOSURE_TIME,exp);b.set(CaptureRequest.SENSOR_SENSITIVITY,iso);
             }
-            void finishShot(){
+            b.set(CaptureRequest.JPEG_ORIENTATION,orient);b.set(CaptureRequest.JPEG_QUALITY,(byte)95);
+            return b.build();
+          }
+          void bracket(int comp){
+            if(!busy||ses==null)return;
+            try{apply(pre);pre.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,comp);ses.setRepeatingRequest(pre.build(),watch,bg);}catch(Exception e){}
+            ui.postDelayed(()->{if(busy&&ses!=null)try{ses.capture(shot(comp,0,0),null,bg);}catch(Exception e){}},900);
+          }
+          void still(){
+            if(!busy||ses==null)return;
+            try{
+              boolean two=hdr&&iso()==0&&exposure()==0;
+              need=two?2:1;
+              ui.postDelayed(stuck,9000);
+              if(!two){ses.capture(shot(null,0,0),null,bg);return;}
+              toast("HDR: 2 photos, hold steady...");
+              boolean manual=false;
+              for(int c:get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES))if(c==1)manual=true;
+              android.util.Range<Long> er=get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE);
+              android.util.Range<Integer> ir=get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE);
+              if(manual&&er!=null&&ir!=null){
+                long dark=er.clamp(lastExp/3),bright=lastExp*5/2,cap=Math.min(er.getUpper(),Math.max(lastExp,66000000L));
+                int isoB=lastIso;
+                if(bright>cap){isoB=ir.clamp((int)(lastIso*bright/cap));bright=cap;}
+                ses.captureBurst(Arrays.asList(shot(null,dark,ir.clamp(lastIso)),shot(null,bright,isoB)),null,bg);
+              }else{
+                int step=Math.round(1.5f/get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP).floatValue());
+                android.util.Range<Integer> r=get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+                bracket(r.clamp(ev()-step));
+                ui.postDelayed(()->bracket(r.clamp(ev()+step)),1600);
+              }
+            }catch(Exception e){ui.removeCallbacks(stuck);busy=false;toast("Capture failed, try again");}
+          }
+          void finishShot(){
               ui.removeCallbacks(stuck);
               if(!busy)return;
-              busy=false;
+              busy=false;update();
               if(shots.isEmpty()){toast("No picture from camera, restarting");close();open();return;}
-              List<byte[]> data=new ArrayList<>(shots);boolean full=data.size()==3;
+              List<byte[]> data=new ArrayList<>(shots);boolean full=data.size()==2;
+              if(need==2&&!full)toast("HDR incomplete, saved one photo");
               white.setAlpha(1);white.animate().alpha(0).setDuration(250);
               float a=aspect();boolean mir=gl.front&&gl.mirror,filter=gl.current>0||gl.dro||gl.wb!=0;
               io.execute(()->save(data,full,a,mir,filter));
@@ -634,7 +715,7 @@ jobs:
                 }
                 Bitmap b;
                 try{
-                  b=full?Hdr.fuse(new Bitmap[]{decode(data.get(0),2200),decode(main,2200),decode(data.get(2),2200)}):decode(main,4200);
+                  b=full?Hdr.fuse(decode(data.get(0),2200),decode(main,2200)):decode(main,4200);
                 }catch(OutOfMemoryError e){b=decode(main,2100);}
                 int[] r=GL.rect(b.getWidth(),b.getHeight(),a);
                 b=Bitmap.createBitmap(b,r[0],r[1],r[2],r[3]);
