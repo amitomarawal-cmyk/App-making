@@ -29,7 +29,7 @@ jobs:
           android {
             namespace 'com.awal.keyboard'
             compileSdk 34
-            defaultConfig { applicationId 'com.awal.keyboard'; minSdk 26; targetSdk 34; versionCode 5; versionName '5.0' }
+            defaultConfig { applicationId 'com.awal.keyboard'; minSdk 26; targetSdk 34; versionCode 6; versionName '6.0' }
             compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
           }
           EOF
@@ -157,6 +157,11 @@ jobs:
             boolean bn,latin,secret,shift,ctrl,alt;
             final List<String> pins=new ArrayList<>();
             int math;
+            Runnable pending,pendingHold;
+            final List<K> letterKeys=new ArrayList<>();K shiftKey;
+            final Runnable longRun=()->{Runnable r=pendingHold;pending=null;pendingHold=null;if(r!=null)r.run();};
+            final Runnable sugRun=this::refresh;
+            void commit(){h.removeCallbacks(longRun);Runnable r=pending;pending=null;pendingHold=null;if(r!=null)r.run();}
             boolean pinTab;
             String panel="abc";
             int[] c=T[0];
@@ -199,14 +204,14 @@ jobs:
             boolean bangla(){return bn&&!latin;}
             int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
             LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(LinearLayout.VERTICAL);return l;}
-            int size(int v){return dp(v*sp.getInt("h",100)/100f);}
+            int size(int v){return dp(v*sp.getInt("h",115)/100f);}
             int dp(float v){return Math.round(v*getResources().getDisplayMetrics().density);}
             LinearLayout row(LinearLayout parent,int height){LinearLayout l=new LinearLayout(this);parent.addView(l,-1,size(height));return l;}
             GradientDrawable box(int color){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(8));return g;}
           InsetDrawable inset(Drawable d,int left,int right){return new InsetDrawable(d,left,dp(3),right,dp(3));}
           void fill(TextView t,int color){t.setBackground(inset(box(color),dp(3),dp(3)));}
           class K extends TextView{
-            String hint="";
+            String hint="";Runnable hold;
             K(){super(KeyboardService.this);}
             @Override protected void onDraw(Canvas v){
               super.onDraw(v);
@@ -219,7 +224,16 @@ jobs:
             K t=new K();
             t.setText(label);t.setTextColor(c[3]);t.setTextSize(label.length()>2?15:22);t.setGravity(Gravity.CENTER);fill(t,c[2]);
             r.addView(t,new LinearLayout.LayoutParams(0,-1,weight));
-            t.setOnClickListener(x->{x.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);tap.run();});
+            t.setOnTouchListener((x,e)->{
+                int m=e.getActionMasked();
+                if(m==MotionEvent.ACTION_DOWN){
+                  commit();x.setPressed(true);x.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+                  pending=tap;pendingHold=t.hold;
+                  if(t.hold!=null)h.postDelayed(longRun,350);
+                }else if(m==MotionEvent.ACTION_UP){x.setPressed(false);if(pending==tap)commit();}
+                else if(m==MotionEvent.ACTION_CANCEL){x.setPressed(false);if(pending==tap){h.removeCallbacks(longRun);pending=null;pendingHold=null;}}
+                return true;
+              });
             return t;
           }
           void flat(LinearLayout r,String label,Runnable tap){key(r,label,1,tap).setBackground(null);}
@@ -227,7 +241,7 @@ jobs:
               Runnable loop=new Runnable(){public void run(){a.run();h.postDelayed(this,60);}};
               t.setOnTouchListener((x,e)->{
                 int m=e.getActionMasked();
-                if(m==MotionEvent.ACTION_DOWN){x.setPressed(true);a.run();h.postDelayed(loop,350);}
+                if(m==MotionEvent.ACTION_DOWN){commit();x.setPressed(true);a.run();h.postDelayed(loop,350);}
                 if(m==MotionEvent.ACTION_UP||m==MotionEvent.ACTION_CANCEL){x.setPressed(false);h.removeCallbacks(loop);}
                 return true;
               });
@@ -235,12 +249,12 @@ jobs:
             void show(String p){panel=p;build();}
             void build(){
               if(root==null)return;
-              h.removeCallbacksAndMessages(null);
+              h.removeCallbacksAndMessages(null);pending=null;pendingHold=null;
               c=T[sp.getInt("theme",0)];
           root.removeAllViews();root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{c[0],c[1]}));
           sug=row(root,40);
           LinearLayout bar=row(root,40);
-          key(bar,bn?"বা":"EN",1,this::language).setOnLongClickListener(x->{show("set");return true;});
+          key(bar,bn?"বা":"EN",1,this::language).hold=()->show("set");
               ((TextView)bar.getChildAt(0)).setBackground(null);
           flat(bar,"😊",()->show("emo"));
           flat(bar,"↔",()->show("edit"));
@@ -262,19 +276,22 @@ jobs:
               }
               suggest();
             }
-            void letters(){
+            void caps(){for(K k:letterKeys){String s=k.getText().toString();k.setText(shift?s.toUpperCase():s.toLowerCase());}if(shiftKey!=null)shiftKey.setText(shift?"⬆":"⇧");}
+          void letters(){
+            letterKeys.clear();
             String[] rows={"qwertyuiop","asdfghjkl","zxcvbnm"},hints={"1234567890","@#$%&-+()","*\"':;!?"};
             int half=getResources().getDisplayMetrics().widthPixels/20;
             for(int i=0;i<3;i++){
               LinearLayout r=row(body,46);
-              if(i==2)fill(key(r,shift?"⬆":"⇧",1.5f,()->{shift=!shift;build();}),c[4]);
+              if(i==2){shiftKey=key(r,shift?"⬆":"⇧",1.5f,()->{shift=!shift;caps();});fill(shiftKey,c[4]);}
               for(int j=0;j<rows[i].length();j++){
                 char ch=rows[i].charAt(j);
                 String s=String.valueOf(shift?Character.toUpperCase(ch):ch),n=String.valueOf(hints[i].charAt(j));
                 boolean edge=i==1&&(j==0||j==8);
-                K k=key(r,s,edge?1.5f:1,()->type(s));
+                K k=key(r,s,edge?1.5f:1,()->type(shift?s.toUpperCase():s.toLowerCase()));
+                  letterKeys.add(k);
                 k.hint=n;
-                k.setOnLongClickListener(x->{if(Character.isDigit(n.charAt(0)))type(n);else raw(n);return true;});
+                k.hold=()->{if(Character.isDigit(n.charAt(0)))type(n);else raw(n);};
                 if(edge)k.setBackground(inset(box(c[2]),j==0?half+dp(3):dp(3),j==8?half+dp(3):dp(3)));
               }
               if(i==2){K k=key(r,"⌫",1.5f,()->{});fill(k,c[4]);repeat(k,this::del);}
@@ -287,7 +304,7 @@ jobs:
             fill(key(r,label,1.5f,()->show(target)),c[4]);
             key(r,",",1,()->type(","));
             K space=key(r,bangla()?"বাংলা (Avro)":"English",5,()->type(" "));
-            space.setTextSize(17);space.setOnLongClickListener(x->{language();return true;});
+            space.setTextSize(17);space.hold=this::language;
             key(r,".",1,()->type("."));
             if(!panel.equals("abc")){K k=key(r,"⌫",1.2f,()->{});fill(k,c[4]);repeat(k,this::del);}
             K go=key(r,"↵",1.6f,this::enter);fill(go,c[5]);go.setTextColor(0xffffffff);
@@ -402,7 +419,8 @@ jobs:
                 if(s.equals(" "))learn();
                 flush();ic.commitText(s,1);
               }
-              if(shift&&panel.equals("abc")){shift=false;build();}else suggest();
+              if(shift&&panel.equals("abc")){shift=false;caps();}
+              suggest();
             }
             void del(){
               InputConnection ic=getCurrentInputConnection();if(ic==null)return;
@@ -440,10 +458,11 @@ jobs:
             count("w_"+w);
             if(p.length>1&&real(p[p.length-2]))count("b_"+p[p.length-2]+" "+w);
           }
-          void suggest(){
+          void suggest(){h.removeCallbacks(sugRun);h.postDelayed(sugRun,120);}
+          void refresh(){
             if(sug==null)return;
             sug.removeAllViews();
-              sug.setVisibility(View.GONE);
+              
             if(secret)return;
             String w=word();String[] p=words();
             String pre=w.isEmpty()?"b_"+(p.length>0?p[p.length-1]:"")+" ":"w_";
@@ -455,7 +474,7 @@ jobs:
             for(String s:all.keySet())if(s.startsWith(w)&&!s.equals(w))m.add(s);
             m.sort((a,b)->all.get(b)-all.get(a));
             if(!w.isEmpty())m.add(0,w);
-            if(!m.isEmpty())sug.setVisibility(View.VISIBLE);
+            
               for(int i=0;i<Math.min(4,m.size());i++){
               String s=m.get(i);
               K k=key(sug,s,1,()->pick(s));k.setBackground(null);k.setTextSize(17);k.setSingleLine(true);
@@ -490,21 +509,24 @@ jobs:
               String s=list.get(i);
               K t=key(r,s.trim(),1,()->raw(s));
               t.setTextSize(14);t.setMaxLines(2);t.setGravity(Gravity.TOP|Gravity.LEFT);t.setPadding(dp(10),dp(8),dp(10),dp(6));
-              t.setOnLongClickListener(x->{if(pinTab){pins.remove(s);clips.add(0,s);}else{clips.remove(s);pins.add(0,s);}saveClips();build();return true;});
+              t.hold=()->{if(pinTab){pins.remove(s);clips.add(0,s);}else{clips.remove(s);pins.add(0,s);}saveClips();build();};
               if(i==list.size()-1&&i%2==0)r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
             }
           }
           void language(){
             flush();bn=!bn;sp.edit().putBoolean("bn",bn).apply();build();
           }
-          void height(int v){sp.edit().putInt("h",Math.max(80,Math.min(135,v))).apply();build();}
+          void height(int v){sp.edit().putInt("h",Math.max(80,Math.min(160,v))).apply();build();}
           void settings(){
             LinearLayout l=scroller(),r=null;
-            LinearLayout bar2=row(l,46);
-            int pct=sp.getInt("h",100);
-            gray(bar2,"−",1,()->height(pct-5));
-            key(bar2,"উচ্চতা "+pct+"% (রিসেট)",3,()->height(100)).setTextSize(14);
-            gray(bar2,"+",1,()->height(pct+5));
+            TextView hl=new TextView(this);hl.setTextColor(c[3]);hl.setTextSize(18);hl.setGravity(Gravity.CENTER);l.addView(hl,-1,dp(36));
+            SeekBar sb=new SeekBar(this);sb.setMax(80);sb.setProgress(sp.getInt("h",115)-80);l.addView(sb,-1,dp(40));
+            hl.setText("কিবোর্ডের উচ্চতা: "+sp.getInt("h",115)+"%");
+            sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+              public void onProgressChanged(SeekBar s,int v,boolean u){hl.setText("কিবোর্ডের উচ্চতা: "+(v+80)+"%");}
+              public void onStartTrackingTouch(SeekBar s){}
+              public void onStopTrackingTouch(SeekBar s){height(s.getProgress()+80);}
+            });
             for(int i=0;i<T.length;i++){
               if(i%5==0)r=row(l,56);
               int n=i;
@@ -542,6 +564,14 @@ jobs:
               button(l,"1. Enable keyboard",()->startActivity(new Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)));
               button(l,"2. Select keyboard",()->((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showInputMethodPicker());
               EditText e=new EditText(this);e.setHint("Tap here to test the keyboard");l.addView(e);
+              TextView hl=new TextView(this);hl.setTextSize(20);l.addView(hl);
+              SeekBar sb=new SeekBar(this);sb.setMax(80);sb.setProgress(getSharedPreferences("kb",0).getInt("h",115)-80);l.addView(sb,-1,100);
+              hl.setText("Keyboard height: "+(sb.getProgress()+80)+"%");
+              sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(SeekBar s,int v,boolean u){hl.setText("Keyboard height: "+(v+80)+"%");getSharedPreferences("kb",0).edit().putInt("h",v+80).apply();}
+                public void onStartTrackingTouch(SeekBar s){}
+                public void onStopTrackingTouch(SeekBar s){}
+              });
               text(l,"Themes",22);
               SharedPreferences sp=getSharedPreferences("kb",0);
               TextView[] all=new TextView[KeyboardService.T.length];
